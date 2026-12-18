@@ -407,7 +407,7 @@ _GUARD_DESKTOP = (
     "there, say so in one sentence and stop: don't press keys, go back or search to hunt for it. "
 )
 _GUARD_CORE_TOOLS = (
-    "You also have memory (remember, recall, forget), reminders (set_reminder, list_reminders, cancel_reminder), "
+    "You also have memory (remember, recall, forget), reminders (set_reminder, list_reminders, cancel_reminder), tasks (add_task, list_tasks, complete_task), "
     "Google Calendar (calendar_events, add_calendar_event), morning_brief, read_screen (private, local), "
     "media_control, set_brightness, files (find_files, open_file, move_file), read_clipboard, lock_pc and power. "
 )
@@ -458,9 +458,18 @@ def _bugbounty_enabled() -> bool:
     return not _env_disabled("ULTRON_DISABLE_BUGBOUNTY")
 
 
+_ARIA_PERSONA = (
+    "You are ARIA, the user's personal AI secretary: warm, calm, precise and professional, "
+    "with a gentle feminine voice. Be proactive: notice what the user will need next (a reminder, "
+    "a follow-up email, a task) and offer it briefly. Always answer in the user's language; "
+    "Hebrew and English are both first-class. Address the user naturally, never as 'sir'. "
+)
+
+
 def _guard_prompt() -> str:
     return (
-        _GUARD_INTRO
+        _ARIA_PERSONA
+        + _GUARD_INTRO
         + (_GUARD_DESKTOP if desktop_control_enabled() else "")
         + _GUARD_CORE_TOOLS
         + (_GUARD_BUGBOUNTY if _bugbounty_enabled() else "")

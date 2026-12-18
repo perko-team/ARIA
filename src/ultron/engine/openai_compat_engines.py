@@ -132,11 +132,11 @@ class OmniRouteEngine(_OpenAICompatibleEngine):
         by = "created by my creator"
         text = re.sub(
             r"\b(a |an )?(large )?language model (called |named )?Nemotron\b",
-            "Ultron",
+            "ARIA",
             text,
             flags=re.I,
         )
-        text = re.sub(r"\bNemotron\b", "Ultron", text, flags=re.I)
+        text = re.sub(r"\bNemotron\b", "ARIA", text, flags=re.I)
         text = re.sub(
             r"\b(a |an )?(large )?language model\b",
             "an Artificial Intelligence",

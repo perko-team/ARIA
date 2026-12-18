@@ -205,10 +205,7 @@ function CloudProviderStatus({ label, keyName }: { label: string; keyName: strin
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div
-      className="rounded-xl p-5"
-      style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
-    >
+    <div className="aria-glass p-6">
       <h3 className="text-sm font-semibold mb-4" style={{ color: 'var(--color-text)' }}>
         {title}
       </h3>
@@ -493,7 +490,7 @@ export function SettingsPage() {
         <div className="flex flex-col gap-4">
           {/* Appearance */}
           <Section title="Appearance">
-            <SettingRow label="Ultron's look" description="The orb, or the humanoid 3D hologram (Sentinel mode). Shown in the Ultron window. You can also just say “change to humanoid” or “back to the orb”.">
+            <SettingRow label="Voice HUD look" description="The orb, or the humanoid 3D hologram (Sentinel mode). Shown in the Voice HUD window. You can also just say “change to humanoid” or “back to the orb”.">
               <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--color-bg-secondary)' }}>
                 {[['orb', 'Orb'], ['humanoid', 'Humanoid']].map(([value, label]) => (
                   <button
@@ -509,28 +506,6 @@ export function SettingsPage() {
                     {label}
                   </button>
                 ))}
-              </div>
-            </SettingRow>
-            <SettingRow label="Theme" description="Choose how Ultron looks">
-              <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--color-bg-secondary)' }}>
-                {themeOptions.map((opt) => {
-                  const isActive = settings.theme === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      onClick={() => { updateSettings({ theme: opt.value }); showSaved(); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
-                      style={{
-                        background: isActive ? 'var(--color-surface)' : 'transparent',
-                        color: isActive ? 'var(--color-text)' : 'var(--color-text-tertiary)',
-                        boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
-                      }}
-                    >
-                      <opt.icon size={14} />
-                      {opt.label}
-                    </button>
-                  );
-                })}
               </div>
             </SettingRow>
             <SettingRow label="Font size">
@@ -682,6 +657,7 @@ export function SettingsPage() {
                 <CloudProviderStatus label="Anthropic" keyName="ANTHROPIC_API_KEY" />
                 <CloudProviderStatus label="Google" keyName="GEMINI_API_KEY" />
                 <CloudProviderStatus label="OpenRouter" keyName="OPENROUTER_API_KEY" />
+                <CloudProviderStatus label="NVIDIA" keyName="NVIDIA_API_KEY" />
                 <CloudProviderStatus label="Atlas Cloud" keyName="ATLASCLOUD_API_KEY" />
               </div>
             </SettingRow>
@@ -700,6 +676,9 @@ export function SettingsPage() {
             </SettingRow>
             <SettingRow label="OpenRouter" description="Multi-provider routing">
               <ApiKeyInput keyName="OPENROUTER_API_KEY" placeholder="sk-or-..." />
+            </SettingRow>
+            <SettingRow label="NVIDIA" description="Nemotron and NIM models (build.nvidia.com)">
+              <ApiKeyInput keyName="NVIDIA_API_KEY" placeholder="nvapi-..." />
             </SettingRow>
             <SettingRow label="Atlas Cloud" description="Models routed through Atlas Cloud">
               <ApiKeyInput keyName="ATLASCLOUD_API_KEY" placeholder="Atlas Cloud API key" />

@@ -1,9 +1,13 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Routes, Route } from 'react-router';
-import { Layout } from './components/Layout';
+import { AriaShell } from './components/aria/AriaShell';
+import { HomePage } from './pages/aria/HomePage';
+import { AssistantPage } from './pages/aria/AssistantPage';
+import { TasksPage } from './pages/aria/TasksPage';
+import { EmailsPage } from './pages/aria/EmailsPage';
+import { AriaSettingsPage } from './pages/aria/AriaSettingsPage';
 import { ChatPage } from './pages/ChatPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { GetStartedPage } from './pages/GetStartedPage';
 import { AgentsPage } from './pages/AgentsPage';
 import { DataSourcesPage } from './pages/DataSourcesPage';
@@ -52,9 +56,9 @@ export default function App() {
   // Apply theme class to <html>
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('dark', 'light');
-    if (settings.theme === 'dark') root.classList.add('dark');
-    else if (settings.theme === 'light') root.classList.add('light');
+    // ARIA's look is dark only; the old theme setting no longer applies.
+    root.classList.remove('light');
+    root.classList.add('dark');
   }, [settings.theme]);
 
   // Sync overlay conversations into the main app
@@ -193,10 +197,15 @@ export default function App() {
     <>
       <UpdateChecker />
       <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<ChatPage />} />
+        <Route element={<AriaShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="assistant" element={<AssistantPage />} />
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="emails" element={<EmailsPage />} />
+          <Route path="settings" element={<AriaSettingsPage />} />
+          {/* Advanced: the original Ultron screens, kept working. */}
+          <Route path="chat" element={<ChatPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="settings" element={<SettingsPage />} />
           <Route path="get-started" element={<GetStartedPage />} />
           <Route path="data-sources" element={<DataSourcesPage />} />
           <Route path="agents" element={<AgentsPage />} />

@@ -1,3 +1,32 @@
+# ARIA — your personal AI secretary
+
+ARIA is a premium, desktop-first personal secretary built on the OpenUltron voice assistant.
+She speaks with a warm, calm feminine voice in **English and Hebrew**, keeps your tasks and
+reminders, reads, summarizes and drafts your email, researches the web and drives your PC.
+
+**Screens**
+
+- **Home** — personalized greeting, the interactive orb, today at a glance (open and due tasks, unread mail), upcoming reminders and recent activity.
+- **Assistant** — voice or text conversations with live transcription, tool-use status, spoken replies you can interrupt (Esc), and saved history.
+- **Tasks & Reminders** — create, schedule, prioritize and complete tasks by text or voice ("add a task to renew my passport", "תוסיפי משימה..."). Reminders are spoken when due.
+- **Emails** — Gmail inbox with Gmail search, one-click summaries, reply drafting with ARIA, and saving to Gmail drafts. ARIA never sends mail on her own.
+- **Settings** — your name, interface language (English/עברית with full RTL), speech language, voice, speaking speed, auto-speak, plus all AI model sources and keys (NVIDIA Nemotron, OpenRouter, Ollama, OmniRoute) and integrations.
+
+**The orb** has five looks that ease into each other: *idle* (breathing silver mist),
+*listening* (ripples that follow your voice), *thinking* (points stream into swirling bands),
+*speaking* (the surface waves with ARIA's voice) and *executing* (gyroscope rings with sparks).
+Preview them at `/?orb=tour`.
+
+**Under the hood:** the original Python backend, voice pipeline, brain (OmniRoute → NVIDIA / OpenRouter, Ollama fallback),
+memory, desktop control, Pilot, agents and data sources are all preserved; they live under *Advanced* in the sidebar.
+ARIA adds `src/ultron/server/aria_routes.py` (`/v1/aria/*`: tasks, reminders, mail, overview, voice) and
+task tools for the brain (`add_task`, `list_tasks`, `complete_task`). Gmail uses `GMAIL_ADDRESS` and
+`GMAIL_APP_PASSWORD` in `~/.openjarvis/cloud-keys.env`.
+
+---
+
+*The original OpenUltron documentation follows.*
+
 <div align="center">
 
 <img src="assets/ultron-banner.png" alt="Open Ultron: the glowing red neural orb next to the word ULTRON" width="820">

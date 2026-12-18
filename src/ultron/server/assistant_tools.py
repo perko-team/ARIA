@@ -106,6 +106,20 @@ TOOLS = [
         ["id_or_text"],
     ),
     _fn(
+        "add_task",
+        "Add a task to the user's ARIA task list. 'due' is optional local 'YYYY-MM-DD HH:MM'; "
+        "priority is low, normal or high; remind=true also sets a reminder at 'due'.",
+        {"title": _S, "due": _S, "priority": _S, "notes": _S, "remind": {"type": "boolean"}},
+        ["title"],
+    ),
+    _fn("list_tasks", "List the user's open tasks (and recently completed ones)."),
+    _fn(
+        "complete_task",
+        "Mark a task done by its id or words from its title.",
+        {"id_or_text": _S},
+        ["id_or_text"],
+    ),
+    _fn(
         "calendar_events",
         "The user's Google Calendar events for a day ('today', 'tomorrow' or YYYY-MM-DD).",
         {"day": _S, "days": _I},
@@ -602,6 +616,71 @@ def _clipboard() -> str:
     return (r.stdout or "").strip()
 
 
+# -- ARIA tasks (same table as the Tasks screen, /v1/aria/tasks) ------------------------
+
+_TASK_WORDS = (
+    r"\b(task|to-?do|todo|list|add|done|finish|complete|mark|"
+    r"\u05de\u05e9\u05d9\u05de\w*|\u05e8\u05e9\u05d9\u05de\w*|\u05ea\u05d5\u05e1\u05d9\u05e4\w*|\u05d4\u05d5\u05e1\u05d9\u05e4\w*|\u05e1\u05de\u05e0\w*|\u05e1\u05d9\u05d9\u05de\w*)\b"
+)
+
+
+def _tasks(name: str, args: dict[str, Any], said: str) -> Any:
+    def con():
+        c = db()
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT, notes TEXT, "
+            "due REAL, priority TEXT DEFAULT 'normal', done INTEGER DEFAULT 0, created REAL)"
+        )
+        return c
+
+    if name == "list_tasks":
+        with _lock, con() as c:
+            rows = c.execute(
+                "SELECT id, title, due, priority, done FROM tasks "
+                "ORDER BY done, COALESCE(due, 9e18), id DESC LIMIT 40"
+            ).fetchall()
+        return {
+            "tasks": [
+                {
+                    "id": i,
+                    "title": t,
+                    "due": _nice(datetime.fromtimestamp(d)) if d else None,
+                    "priority": p,
+                    "done": bool(dn),
+                }
+                for i, t, d, p, dn in rows
+            ]
+        }
+    if not _asked(said, _TASK_WORDS):
+        return "Only change the task list when the user asks."
+    if name == "add_task":
+        title = str(args.get("title", "")).strip()[:300]
+        if not title:
+            return "I need the task's title."
+        due = _parse_when(args.get("due"), None) if args.get("due") else None
+        pr = str(args.get("priority") or "normal").lower()
+        pr = pr if pr in ("low", "normal", "high") else "normal"
+        with _lock, con() as c:
+            c.execute(
+                "INSERT INTO tasks (title, notes, due, priority, done, created) VALUES (?,?,?,?,0,?)",
+                (title, str(args.get("notes") or "")[:2000], due.timestamp() if due else None, pr, time.time()),
+            )
+            if due and args.get("remind"):
+                c.execute("INSERT INTO reminders (due, text) VALUES (?,?)", (due.timestamp(), title))
+        return f"Task added: {title}" + (f" (due {_nice(due)})" if due else "")
+    key = str(args.get("id_or_text", "")).strip()
+    if not key:
+        return "Which task?"
+    with _lock, con() as c:
+        if key.isdigit():
+            n = c.execute("UPDATE tasks SET done=1 WHERE done=0 AND id=?", (int(key),)).rowcount
+        else:
+            n = c.execute(
+                "UPDATE tasks SET done=1 WHERE done=0 AND title LIKE ?", (f"%{key}%",)
+            ).rowcount
+    return f"Marked {n} task(s) done." if n else "No matching open task."
+
+
 # -- dispatcher ------------------------------------------------------------------------
 
 
@@ -610,7 +689,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
         fact = re.sub(r"\s+", " ", str(args.get("fact", ""))).strip()[:300]
         if not _asked(
             said,
-            r"\b(remember|don'?t forget|note (that|down)|keep in mind|yaad rakh|save (this|that))\b",
+            r"\b(remember|don'?t forget|note (that|down)|keep in mind|yaad rakh|save (this|that)|\u05ea\u05d6\u05db\u05e8\w*|\u05d6\u05db\u05e8\w*|\u05e9\u05de\u05e8\w*)\b",
         ):
             return "Only save memories when the user explicitly asks you to remember something."
         if not fact:
@@ -643,7 +722,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
     if name == "set_reminder":
         text = str(args.get("text", "")).strip()[:200]
         if not _asked(
-            said, r"\b(remind|reminder|alarm|wake me|alert me|yaad dila|notify me)\b"
+            said, r"\b(remind|reminder|alarm|wake me|alert me|yaad dila|notify me|\u05d4\u05d6\u05db\w*|\u05ea\u05d6\u05db\w*|\u05dc\u05d4\u05d6\u05db\w*|\u05e9\u05e2\u05d5\u05df)\b"
         ):
             return "Only set reminders the user asked for."
         when = _parse_when(args.get("at"), args.get("in_minutes"))
@@ -683,6 +762,9 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
                     (f"%{key}%",),
                 ).rowcount
         return f"Cancelled {n} reminder(s)." if n else "No matching reminder."
+
+    if name in ("add_task", "list_tasks", "complete_task"):
+        return _tasks(name, args, said)
 
     if name == "calendar_events":
         return _untrusted(
