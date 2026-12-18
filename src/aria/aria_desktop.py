@@ -413,8 +413,9 @@ class Mouth:
                     audio = self._edge(text)
                 except Exception as exc:
                     log.warning(
-                        "Online voice failed (%s); using the offline voice",
+                        "Online voice failed (%s: %s); using the offline voice",
                         type(exc).__name__,
+                        str(exc)[:200],
                     )
             self.ready.put((gen, text, audio))
 
@@ -879,7 +880,7 @@ class Widget:
         """Pilot mode's pill (drawn by pilot_pill): top centre, see-through to clicks."""
         from aria import pilot_pill
 
-        self.pill_k = self.SIZE / 96
+        self.pill_k = self.k
         w, h = round(pilot_pill.W * self.pill_k), round(pilot_pill.H * self.pill_k)
         self.pill = tk.Toplevel(self.root)
         self.pill.overrideredirect(True)
