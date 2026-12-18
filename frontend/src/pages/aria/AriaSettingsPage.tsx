@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../../lib/api';
 import { useNavigate } from 'react-router';
-import { Cpu, Mic2, Play, Plug, Square, User } from 'lucide-react';
+import { Cpu, Keyboard, Mic2, Play, Plug, Square, User } from 'lucide-react';
 import { SettingsPage } from '../SettingsPage';
 import { ENGLISH_VOICES, interrupt, speak, useSpeaking, useVoicePrefs, type SpeechLang, type UiLang } from '../../lib/aria-voice';
 import { useT } from '../../lib/aria-i18n';
@@ -121,6 +122,8 @@ function PersonalSettings() {
           </div>
         </Card>
 
+        <DesktopSettings />
+
         <Card icon={Cpu} title={t('models')}>
           <p className="text-[13.5px] leading-relaxed text-[var(--color-text-secondary)]">
             ARIA's brain runs through OmniRoute with NVIDIA Nemotron, OpenRouter or a local Ollama model as fallback.
@@ -151,6 +154,46 @@ function PersonalSettings() {
         </Card>
       </div>
     </div>
+  );
+}
+
+type DesktopPrefs = { hotkey: 'right' | 'left' | 'off'; always_show: boolean };
+
+function DesktopSettings() {
+  const he = useVoicePrefs((s) => s.uiLanguage) === 'he';
+  const [prefs, setPrefs] = useState<DesktopPrefs | null>(null);
+  useEffect(() => {
+    apiFetch('/v1/aria/desktop').then((r) => (r.ok ? r.json() : null)).then(setPrefs).catch(() => {});
+  }, []);
+  const save = async (patch: Partial<DesktopPrefs>) => {
+    setPrefs((p) => (p ? { ...p, ...patch } : p));
+    const r = await apiFetch('/v1/aria/desktop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => null);
+    if (r?.ok) setPrefs(await r.json());
+  };
+  if (!prefs) return null;
+  return (
+    <Card icon={Keyboard} title={he ? 'אפליקציית שולחן העבודה' : 'Desktop app'}>
+      <Row
+        label={he ? 'מקש לדיבור עם ARIA' : 'Talk-to-ARIA key'}
+        hint={he ? 'הקשה קצרה על המקש לבד מקפיצה את הכדור ומקשיבה' : 'A quick tap on its own pops the orb up and listens'}
+      >
+        <Segmented
+          value={prefs.hotkey}
+          options={[['right', he ? 'Shift ימני' : 'Right Shift'], ['left', he ? 'Shift שמאלי' : 'Left Shift'], ['off', he ? 'כבוי' : 'Off']]}
+          onChange={(v) => void save({ hotkey: v as DesktopPrefs['hotkey'] })}
+        />
+      </Row>
+      <Row
+        label={he ? 'להציג את הכדור תמיד' : 'Always show the orb'}
+        hint={he ? 'כבוי: הכדור מופיע רק כשמקישים על המקש או כשהיא מדברת' : 'Off: the orb appears only when you tap the key or while ARIA talks'}
+      >
+        <Toggle on={prefs.always_show} onChange={(v) => void save({ always_show: v })} />
+      </Row>
+    </Card>
   );
 }
 

@@ -1,6 +1,6 @@
-"""Right Shift on its own = "ARIA, I'm talking to you".
+"""Right (or Left, in ARIA's settings) Shift on its own = "ARIA, I'm talking to you".
 
-A tap of the right Shift key (pressed and released alone, within about half a
+A tap of the chosen Shift key (pressed and released alone, within about half a
 second) pops ARIA's orb up and starts listening, with no wake word. Holding it
 to type capitals, or pressing it together with any other key, does nothing.
 
@@ -19,6 +19,8 @@ from typing import Callable
 log = logging.getLogger("ultron.desktop")
 
 VK_RSHIFT = 0xA1
+VK_LSHIFT = 0xA0
+KEYS = {"right": VK_RSHIFT, "left": VK_LSHIFT}
 # Keys that turn the tap into a shortcut or typing: every key except the two Shifts
 # and the generic Shift code (0x10), which is down whenever right Shift is.
 _OTHER_KEYS = [vk for vk in range(0x01, 0xFF) if vk not in (0x10, 0xA0, VK_RSHIFT)]
@@ -55,8 +57,14 @@ class TapDetector:
         return tap
 
 
-def watch(on_tap: Callable[[], None], poll: float = 0.015) -> threading.Thread | None:
-    """Start the background watcher (Windows). Returns None elsewhere."""
+def watch(
+    on_tap: Callable[[], None],
+    key: Callable[[], str] = lambda: "right",
+    poll: float = 0.015,
+) -> threading.Thread | None:
+    """Start the background watcher (Windows). Returns None elsewhere.
+    `key()` names the Shift to watch ("right", "left" or "off"); it is read every poll,
+    so a change in ARIA's settings applies at once."""
     if sys.platform != "win32":
         return None
     import ctypes
@@ -67,10 +75,14 @@ def watch(on_tap: Callable[[], None], poll: float = 0.015) -> threading.Thread |
     def loop() -> None:
         while True:
             try:
-                rshift = bool(state(VK_RSHIFT) & 0x8000)
-                other = rshift and any(state(vk) & 0x8000 for vk in _OTHER_KEYS)
+                vk = KEYS.get(key())
+                if vk is None:  # hotkey off
+                    time.sleep(0.25)
+                    continue
+                rshift = bool(state(vk) & 0x8000)
+                other = rshift and any(state(k) & 0x8000 for k in _OTHER_KEYS)
                 if det.feed(time.monotonic(), rshift, other):
-                    log.info("Right Shift tap: talk to ARIA")
+                    log.info("Shift tap: talk to ARIA")
                     on_tap()
             except Exception:
                 log.warning("Hotkey watcher error", exc_info=True)

@@ -93,6 +93,54 @@ def aria_speak(req: _SpeakRequest, request: Request) -> Response:
     return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
+# -- desktop app prefs (read live by ultron_desktop) ----------------------------
+
+def desktop_prefs_path():
+    from ultron.core.paths import get_config_dir
+
+    return get_config_dir() / "aria-desktop.json"
+
+
+DESKTOP_DEFAULTS: dict[str, Any] = {"hotkey": "right", "always_show": False}
+
+
+def read_desktop_prefs() -> dict[str, Any]:
+    import json
+
+    try:
+        data = json.loads(desktop_prefs_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    return {**DESKTOP_DEFAULTS, **{k: v for k, v in data.items() if k in DESKTOP_DEFAULTS}}
+
+
+class _DesktopIn(BaseModel):
+    hotkey: str | None = None  # right | left | off
+    always_show: bool | None = None
+
+
+@aria_router.get("/desktop")
+def get_desktop(request: Request) -> dict[str, Any]:
+    _check(request)
+    return read_desktop_prefs()
+
+
+@aria_router.post("/desktop")
+def set_desktop(body: _DesktopIn, request: Request) -> dict[str, Any]:
+    import json
+
+    _check(request, json_body=True)
+    prefs = read_desktop_prefs()
+    if body.hotkey in ("right", "left", "off"):
+        prefs["hotkey"] = body.hotkey
+    if body.always_show is not None:
+        prefs["always_show"] = body.always_show
+    path = desktop_prefs_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(prefs), encoding="utf-8")
+    return prefs
+
+
 # -- tasks -----------------------------------------------------------------------
 
 

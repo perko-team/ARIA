@@ -155,5 +155,16 @@ def test_desktop_is_aria():
     src = Path(aria_routes.__file__).parents[1] / "ultron_desktop.py"
     text = src.read_text(encoding="utf-8")
     ast.parse(text)
-    assert "aria_hotkey.watch(self.talk_now)" in text
+    assert "aria_hotkey.watch(self.talk_now" in text
     assert "You are ARIA" in text and "'sir'" not in text
+
+
+def test_desktop_prefs(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(aria_routes, "desktop_prefs_path", lambda: tmp_path / "aria-desktop.json")
+    assert client.get("/v1/aria/desktop").json() == {"hotkey": "right", "always_show": False}
+    assert client.post("/v1/aria/desktop", json={"hotkey": "left"}).json()["hotkey"] == "left"
+    assert client.post("/v1/aria/desktop", json={"hotkey": "bogus", "always_show": True}).json() == {
+        "hotkey": "left",
+        "always_show": True,
+    }
+    assert aria_routes.read_desktop_prefs()["hotkey"] == "left"

@@ -936,7 +936,7 @@ class Widget:
             "-topmost", True, "-transparentcolor", self.KEY, "-alpha", 0.4
         )
         self.win.configure(bg=self.KEY)
-        self.LABEL_H = round(self.SIZE * 0.3)
+        self.LABEL_H = 0  # just the orb, no name under it
         self.canvas = tk.Canvas(
             self.win,
             width=self.SIZE,
@@ -948,14 +948,6 @@ class Widget:
         self.canvas.pack()
         self.img = self.canvas.create_image(0, 0, anchor="nw")
         # "ULTRON" under the orb — shadow first for legibility on any wallpaper.
-        font = ("Segoe UI", max(10, round(self.SIZE * 0.16)), "bold")
-        ty = self.SIZE + self.LABEL_H // 2
-        self.canvas.create_text(
-            self.SIZE // 2 + 1, ty + 1, text="ARIA", fill="#02040a", font=font
-        )
-        self.canvas.create_text(
-            self.SIZE // 2, ty, text="ARIA", fill="#c9d6f2", font=font
-        )
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         x, y = app.s.get("widget_pos") or (sw - self.SIZE - 24, sh - self.SIZE - 90)
         # keep it on screen, counting every monitor (the virtual desktop)
@@ -1071,7 +1063,12 @@ class Widget:
             return
         self._pill_frame()
         state = self.app.state or "starting"
-        visible = self.app.s.get("widget", True)
+        # Hidden until you tap the Shift hotkey; it stays while ARIA hears, thinks or speaks,
+        # then fades away a few seconds later. "Always show the orb" in Settings keeps it up.
+        now = time.time()
+        if state in self.ACTIVE and now - self.app.popped < 30:
+            self.app.popped = now
+        visible = bool(self.app.desktop_pref("always_show")) or now - self.app.popped < 4
         if visible != self.shown:
             (self.win.deiconify if visible else self.win.withdraw)()
             self.shown = visible
@@ -1088,11 +1085,9 @@ class Widget:
             frames = self.frames.get(state) or self.frames.get("idle")
             if frames:
                 self.tick += 1
-                i = (
-                    self.tick if state in self.ACTIVE else self.tick // 2
-                )  # calm states turn slowly
+                i = self.tick
                 self.canvas.itemconfigure(self.img, image=frames[i % len(frames)])
-        self.root.after(70, self._frame)
+        self.root.after(33, self._frame)  # ~30 fps
 
     def run(self):
         self.root.mainloop()
@@ -1133,7 +1128,9 @@ class UltronApp:
         self.pilot = ""  # Pilot mode's status while it is on ("" = off)
         self.pilot_info = {"step": 0, "since": 0.0, "took": 0.0}
         self.conversing = False
-        self.popped = 0.0  # when Right Shift last popped the orb up
+        self.popped = 0.0  # when the Shift hotkey last popped the orb up (or ARIA last talked)
+        self._prefs: dict = {}
+        self._prefs_at = 0.0
         self.state = ""
         self.icon = None
         self.done = False
@@ -1275,12 +1272,19 @@ class UltronApp:
             Item("Quit Ultron", self.quit),
         )
 
+    def desktop_pref(self, name: str):
+        """ARIA's desktop settings (hotkey, always show the orb), set from the app's Settings.
+        Re-read at most every 2 s, so changes apply without a restart."""
+        from ultron.server.aria_routes import read_desktop_prefs
+
+        now = time.time()
+        if now - self._prefs_at > 2:
+            self._prefs, self._prefs_at = read_desktop_prefs(), now
+        return self._prefs.get(name)
+
     def talk_now(self) -> None:
         """Right Shift tap: pop the orb up and listen right away (no wake word)."""
         self.mouth.stop()
-        if not self.s.get("widget", True):
-            self.s["widget"] = True
-            save_settings(self.s)
         self.popped = time.time()
         self.ears.talk.set()
 
@@ -1308,7 +1312,7 @@ class UltronApp:
         if self.s.get("hotkey", True):
             from ultron import aria_hotkey
 
-            aria_hotkey.watch(self.talk_now)
+            aria_hotkey.watch(self.talk_now, key=lambda: self.desktop_pref("hotkey"))
 
     def run(self) -> None:
         import pystray
