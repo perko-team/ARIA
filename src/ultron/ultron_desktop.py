@@ -1,19 +1,17 @@
-"""Ultron desktop app: a tray icon that keeps Ultron running in the background
-and always listening for "Ultron".
+"""ARIA desktop app: a tray icon that keeps ARIA running in the background,
+and a floating orb that pops up when you tap the Shift hotkey.
 
 Run:  .venv\\Scripts\\pythonw.exe -m ultron.ultron_desktop
 (the tray menu can also make it start with Windows).
 
 Privacy by design:
-- Microphone audio never leaves this PC. The wake word (openWakeWord) and
-  speech-to-text (faster-whisper) both run locally. Only the sentence you say
-  after "Ultron" is sent, as text, to the Ultron server on 127.0.0.1.
-- After a reply Ultron listens for a follow-up for a few seconds only, so
-  nearby conversation isn't transcribed and sent to the cloud.
+- ARIA has no always-on wake word: the microphone is only transcribed after you tap
+  the hotkey, and for a few seconds of follow-up after she answers.
+- Speech-to-text (faster-whisper) runs locally. Only the sentence you say is sent,
+  as text, to ARIA's server on 127.0.0.1.
 - "Private voice" in the tray speaks with the offline Windows voice, so reply
   text isn't sent to Microsoft's online neural voice either.
-- The mic pauses while the HUD page is listening (no double answers), and
-  "Listening" in the tray turns it off completely.
+- "Listening" in the tray turns follow-up listening off completely.
 """
 
 from __future__ import annotations
@@ -74,13 +72,7 @@ _HALLUCINATION = re.compile(
 _STOP = re.compile(
     r"^\W*(stop|wait|enough|quiet|shut up|cancel|ruko|bas|chup)\b\W*$", re.I
 )
-# ponytail: speech-to-text spellings of "Ultron"; add more here if it misses you.
-_ULTRON = r"(ultron|ultrons|iron ?tron|iron throne|ultran|ultrin|altron|alltron|all tron|ul tron|ultra on|ultraon|old ron|ultrón)"
-_WAKE_PREFIX = re.compile(r"^\W*(hey|hi|he|okay|ok)?\W*" + _ULTRON + r"\b\W*", re.I)
-_WAKE_ANY = re.compile(
-    r"\b" + _ULTRON + r"\b", re.I
-)  # detection: "Ultron" anywhere in the burst
-_STT_HINTS = "Ultron, bug bounty, recon, scope, findings, Telegram, Gmail, calendar, reminder, YouTube, Chrome."
+_STT_HINTS = "ARIA, Gmail, reminder, task, email, YouTube, Chrome."
 _VIRTUAL = re.compile(
     r"virtual|oculus|vad|stereo mix|sound mapper|hands-free|cable|voicemeeter", re.I
 )
@@ -572,33 +564,15 @@ class Ears:
     def _models(self):
         from faster_whisper import WhisperModel
 
-        # No ready-made offline "Ultron" detector exists, so a tiny Whisper model checks the
-        # first moment of every burst of speech (~0.3 s on an idle CPU), then base.en hears the rest.
-        wake = WhisperModel("tiny.en", device="cpu", compute_type="int8", cpu_threads=2)
-        stt = WhisperModel(
-            _STT_MODEL,
-            device="cpu",
-            compute_type="int8",
-        )
-        return wake, stt
-
-    @staticmethod
-    def burst_text(wake, audio: np.ndarray) -> str:
-        segs, _ = wake.transcribe(
-            audio,
-            language="en",
-            beam_size=1,
-            hotwords="Ultron",
-            without_timestamps=True,
-        )
-        heard = " ".join(seg.text for seg in segs)
-        log.info("Burst: %r", heard.strip()[:80])
-        return heard
+        # Speech-to-text only: ARIA has no always-on wake word, so nothing the room says is
+        # transcribed. She listens when you tap the Shift hotkey, and for a few seconds of
+        # follow-up after she answers.
+        return WhisperModel(_STT_MODEL, device="cpu", compute_type="int8")
 
     def run(self) -> None:
         import sounddevice as sd
 
-        wake, stt = self._models()
+        stt = self._models()
         log.info("Ears ready")
         voice_id.ensure_model()  # first start: fetch it now, for the voice setup
         while True:
@@ -618,7 +592,7 @@ class Ears:
                         if dev is not None
                         else "default mic",
                     )
-                    self._loop(stream, wake, stt)
+                    self._loop(stream, stt)
             except Exception:
                 log.warning("Microphone error; retrying in 5 s", exc_info=True)
                 self.app.set_state("error")
@@ -632,86 +606,45 @@ class Ears:
                 except Exception:
                     log.warning("Audio reset failed", exc_info=True)
 
-    def _loop(self, stream, wake, stt) -> None:
+    def _loop(self, stream, stt) -> None:
         s = self.app.s
         mouth = self.app.mouth
         noise = 300.0
-        # The 0.4 s before the trigger: the soft start of "Ul-tron" is under the
-        # loudness bar, and Whisper hears nothing without it.
+        # The moment before speech crosses the loudness bar, so a soft first word isn't cut.
         pre: collections.deque = collections.deque(maxlen=5)
         while not self.restart.is_set():
             chunk = stream.read(CHUNK)[0][:, 0]
-            if self.talk.is_set():  # Right Shift: you chose to talk, so no wake word or voice check
+            if self.talk.is_set():  # the Shift hotkey: listen now
                 self.talk.clear()
                 mouth.stop()
                 pre.clear()
                 self.app.set_state("hearing")
-                self._hear(stream, stt, [], noise, wake_word=False, pushed=True)
+                self._hear(stream, stt, [], noise, pushed=True)
                 continue
             if not s["listening"] or self.app.hud_listening:
                 self.app.set_state("paused")
                 continue
             level = float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
+            # After ARIA answers she listens a few seconds for a follow-up, no key needed.
             follow = (
                 not mouth.speaking
                 and time.time() - mouth.last_spoke < s["follow_up_s"]
                 and self.app.conversing
             )
-            # While Ultron talks (and for the room's echo just after) its own voice reaches the
-            # mic, so only a much louder voice counts.
-            echoing = mouth.speaking or time.time() - mouth.last_spoke < 0.6
-            loud = level > max(noise * (6 if echoing else 3), 500)
+            loud = level > max(noise * 3, 500)
             if follow and loud:
                 self.app.set_state("hearing")
-                self._hear(stream, stt, [*pre, chunk], noise, wake_word=False)
+                self._hear(stream, stt, [*pre, chunk], noise)
                 pre.clear()
-            elif loud:
-                frames, quiet, peak = [chunk], 0, level
-                # Up to 1.6 s, or until 0.48 s of silence. Staying in needs a lower bar than
-                # getting in: a quiet laptop mic dips below the trigger level mid-word.
-                while len(frames) < 20 and quiet < 6:
-                    c = stream.read(CHUNK)[0][:, 0]
-                    frames.append(c)
-                    lv = float(np.sqrt(np.mean(c.astype(np.float32) ** 2)))
-                    peak = max(peak, lv)
-                    quiet = quiet + 1 if lv < max(noise * 1.8, 250) else 0
-                audio = np.concatenate([*pre, *frames]).astype(np.float32) / 32768.0
-                audio = np.concatenate(
-                    [audio, np.zeros(SR // 4, np.float32)]
-                )  # Whisper mishears clipped endings
-                log.info(
-                    "Wake burst %.2fs, peak %.0f, noise %.0f",
-                    len(audio) / SR,
-                    peak,
-                    noise,
-                )
-                frames = [*pre, *frames]
-                pre.clear()
-                heard = self.burst_text(wake, audio)
-                if _WAKE_ANY.search(heard) and voice_id.is_owner(audio):
-                    mouth.stop()
-                    self.app.set_state("hearing")
-                    self._hear(stream, stt, frames, noise, wake_word=True)
-                elif (
-                    mouth.speaking
-                    and is_barge_in(
-                        heard, [t for at, t in mouth.said if time.time() - at < 20]
-                    )
-                    and voice_id.is_owner(audio)
-                ):
-                    # You talked over Ultron: stop and listen, no wake word needed.
-                    log.info("Barge-in")
-                    mouth.stop()
-                    self.app.set_state("hearing")
-                    self._hear(stream, stt, frames, noise, wake_word=False)
             else:
                 pre.append(chunk)
-                noise = noise * 0.98 + level * 0.02 if not mouth.speaking else noise
+                if not mouth.speaking:
+                    noise = noise * 0.98 + level * 0.02
                 self.app.set_state(
                     "speaking" if mouth.speaking else "follow" if follow else "idle"
                 )
 
-    def _hear(self, stream, stt, frames, noise, wake_word: bool, pushed: bool = False) -> None:
+    def _hear(self, stream, stt, frames, noise, pushed: bool = False) -> None:
         s = self.app.s
         start = last_voice = time.time()
         voiced = bool(frames)
@@ -726,9 +659,6 @@ class Ears:
                 break
             if not voiced and time.time() - start > (8 if pushed else 5):
                 self.app.set_state("idle")
-                if wake_word:
-                    self.app.mouth.say("Yes?")
-                    self.app.conversing = True
                 return
         audio = np.concatenate(frames).astype(np.float32) / 32768.0
         self.app.set_state("thinking")
@@ -745,12 +675,8 @@ class Ears:
             hotwords=os.environ.get("ULTRON_STT_HOTWORDS", "").strip() or None,
         )
         text = " ".join(seg.text for seg in segs).strip()
-        text = _WAKE_PREFIX.sub("", text).strip()
         log.info("Heard: %s", text[:200])
         if not text or _HALLUCINATION.match(text):
-            if wake_word:
-                self.app.mouth.say("Yes?")
-                self.app.conversing = True
             return
         if not pushed and not voice_id.is_owner(audio):
             log.info("Ignored: not the owner's voice")
@@ -1382,15 +1308,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     if "--check" in sys.argv:  # quick self-check, no mic or tray
-        assert (
-            _WAKE_PREFIX.sub("", "Hey Ultron, what's the time?").strip()
-            == "what's the time?"
-        )
-        assert (
-            _WAKE_PREFIX.match(" He Ultron")
-            and _WAKE_PREFIX.match("Altron.")
-            and not _WAKE_PREFIX.match("Ultraviolet light")
-        )
         assert _HALLUCINATION.match("Thank you.") and not _HALLUCINATION.match(
             "thank you for the help"
         )

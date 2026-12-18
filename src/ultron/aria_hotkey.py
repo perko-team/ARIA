@@ -23,7 +23,17 @@ VK_LSHIFT = 0xA0
 KEYS = {"right": VK_RSHIFT, "left": VK_LSHIFT}
 # Keys that turn the tap into a shortcut or typing: every key except the two Shifts
 # and the generic Shift code (0x10), which is down whenever right Shift is.
-_OTHER_KEYS = [vk for vk in range(0x01, 0xFF) if vk not in (0x10, 0xA0, VK_RSHIFT)]
+# Only real keys count: mouse buttons, letters, digits, F-keys, Ctrl/Alt/Win, punctuation.
+# (Vendor and IME codes some keyboards report as permanently "down" are left out.)
+_OTHER_KEYS = [
+    *range(0x01, 0x07),  # mouse buttons
+    *range(0x08, 0x10), 0x11, 0x12, *range(0x13, 0x15), 0x1B,  # Backspace..Enter, Ctrl, Alt, Esc
+    *range(0x20, 0x2F),  # Space, navigation
+    *range(0x30, 0x3A), *range(0x41, 0x5B), 0x5B, 0x5C,  # digits, letters, Win keys
+    *range(0x60, 0x88),  # numpad, F1-F24
+    *range(0xA2, 0xA6),  # left/right Ctrl and Alt
+    *range(0xBA, 0xC1), *range(0xDB, 0xE0), 0xE2,  # punctuation
+]
 
 
 class TapDetector:
@@ -70,9 +80,12 @@ def watch(
     import ctypes
 
     state = ctypes.windll.user32.GetAsyncKeyState
+    state.restype = ctypes.c_short
     det = TapDetector()
 
     def loop() -> None:
+        log.info("Hotkey ready: tap %s Shift to talk to ARIA", key())
+        was_down = False
         while True:
             try:
                 vk = KEYS.get(key())
@@ -80,7 +93,11 @@ def watch(
                     time.sleep(0.25)
                     continue
                 rshift = bool(state(vk) & 0x8000)
-                other = rshift and any(state(k) & 0x8000 for k in _OTHER_KEYS)
+                held = [k for k in _OTHER_KEYS if state(k) & 0x8000] if rshift else []
+                other = bool(held)
+                if rshift and not was_down:
+                    log.info("Shift down%s", f" with key(s) {[hex(k) for k in held]}" if held else "")
+                was_down = rshift
                 if det.feed(time.monotonic(), rshift, other):
                     log.info("Shift tap: talk to ARIA")
                     on_tap()
