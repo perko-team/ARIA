@@ -146,3 +146,14 @@ def test_mail_inbox_and_message(client, monkeypatch):
     msg = client.get("/v1/aria/mail/2").json()
     assert msg["body"] == "Hi, can we review the Q1 budget today?"
     assert client.get("/v1/aria/mail/abc").status_code == 400
+
+
+def test_desktop_is_aria():
+    import ast
+    from pathlib import Path
+
+    src = Path(aria_routes.__file__).parents[1] / "ultron_desktop.py"
+    text = src.read_text(encoding="utf-8")
+    ast.parse(text)
+    assert "aria_hotkey.watch(self.talk_now)" in text
+    assert "You are ARIA" in text and "'sir'" not in text

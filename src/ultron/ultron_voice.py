@@ -101,6 +101,26 @@ def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:
     return fx(data, sr), sr
 
 
+def synth_clean(text: str, voice: str, speed: float = 1.0) -> tuple[np.ndarray, int]:
+    """ARIA's voice: the given Edge neural voice as-is (no Ultron effect, no pitch drop)."""
+    import edge_tts
+    import soundfile as sf
+
+    rate = f"{round((max(0.5, min(2.0, float(speed))) - 1) * 100):+d}%"
+
+    async def grab() -> bytes:
+        buf = b""
+        async for chunk in edge_tts.Communicate(text, voice, rate=rate).stream():
+            if chunk["type"] == "audio":
+                buf += chunk["data"]
+        return buf
+
+    data, sr = sf.read(io.BytesIO(asyncio.run(grab())), dtype="float32")
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    return data.astype(np.float32), sr
+
+
 def wav_bytes(
     audio: np.ndarray, sr: int, fmt: str = "WAV", subtype: str | None = None
 ) -> bytes:

@@ -23,6 +23,11 @@ ARIA adds `src/ultron/server/aria_routes.py` (`/v1/aria/*`: tasks, reminders, ma
 task tools for the brain (`add_task`, `list_tasks`, `complete_task`). Gmail uses `GMAIL_ADDRESS` and
 `GMAIL_APP_PASSWORD` in `~/.openjarvis/cloud-keys.env`.
 
+**Windows app (ARIA.exe):** from the repository root run
+`powershell -ExecutionPolicy Bypass -File deploy\windows\aria\setup-aria.ps1`. It installs everything, builds
+`ARIA.exe` and adds ARIA to the desktop and Start menu. ARIA lives in the tray with a floating orb;
+**tap Right Shift anywhere** and the orb pops up and listens, no wake word needed (English or Hebrew).
+
 ---
 
 *The original OpenUltron documentation follows.*

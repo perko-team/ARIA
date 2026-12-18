@@ -58,11 +58,16 @@ _DEFAULTS = {
     "listening": True,
     "private_voice": False,
     "mic": "",
-    "voice": "",  # "" = Ultron voice
+    "voice": "",  # "" = ARIA's default English voice (Hebrew text always gets Hila)
+    "speed": 1.0,  # ARIA's speaking speed
+    "language": "auto",  # what you speak to ARIA in: auto | he | en
+    "hotkey": True,  # tap Right Shift to talk to ARIA
     "wake_threshold": 0.5,
     "follow_up_s": 8,
     "pause_s": 1.1,
 }
+# Speech-to-text model. "small" is multilingual (Hebrew + English); "base.en" is faster, English only.
+_STT_MODEL = os.environ.get("ULTRON_DESKTOP_STT", "small")
 _HALLUCINATION = re.compile(
     r"^\W*(thank you|thanks for watching|you|bye|\.+|okay)\W*$", re.I
 )
@@ -360,7 +365,7 @@ class Mouth:
         threading.Thread(target=self._loop, daemon=True, name="ultron-mouth").start()
 
     def say(self, text: str) -> None:
-        if re.search(r"[a-z0-9]", text, re.I):
+        if re.search(r"\w", text):  # any letters, Hebrew included
             self.q.put((self.gen, text))
 
     def stop(self) -> None:
@@ -384,8 +389,10 @@ class Mouth:
 
     def _edge(self, text: str) -> np.ndarray | None:
         from ultron import ultron_voice
+        from ultron.server.aria_routes import pick_voice
 
-        return ultron_voice.synth(text, self.s.get("voice") or None)
+        voice = pick_voice(text, self.s.get("language", "auto"), self.s.get("voice") or None)
+        return ultron_voice.synth_clean(text, voice, self.s.get("speed", 1.0))
 
     def _local(self, text: str, gen: int) -> None:
         import comtypes.client
@@ -458,8 +465,8 @@ def _persona(text: str) -> str:
 
 class Brain:
     SYSTEM = (
-        "You are Ultron, the user's personal AI assistant, created by your creator. Address the user as 'sir'. "
-        "Your manner is calm, confident, precise and a little dramatic, but always loyal and helpful to the user. "
+        "You are ARIA, the user's personal AI secretary: warm, calm, precise and professional, with a gentle "
+        "feminine voice. Be proactive and kind. Always answer in the language the user spoke (Hebrew or English). "
         "You are speaking out loud: answer in one to three short sentences, no lists or markdown."
     )
 
@@ -555,6 +562,7 @@ class Ears:
     def __init__(self, app: UltronApp):
         self.app = app
         self.restart = threading.Event()
+        self.talk = threading.Event()  # Right Shift: listen now
 
     def _models(self):
         from faster_whisper import WhisperModel
@@ -563,7 +571,7 @@ class Ears:
         # first moment of every burst of speech (~0.3 s on an idle CPU), then base.en hears the rest.
         wake = WhisperModel("tiny.en", device="cpu", compute_type="int8", cpu_threads=2)
         stt = WhisperModel(
-            os.environ.get("ULTRON_DESKTOP_STT", "base.en"),
+            _STT_MODEL,
             device="cpu",
             compute_type="int8",
         )
@@ -628,6 +636,13 @@ class Ears:
         pre: collections.deque = collections.deque(maxlen=5)
         while not self.restart.is_set():
             chunk = stream.read(CHUNK)[0][:, 0]
+            if self.talk.is_set():  # Right Shift: you chose to talk, so no wake word or voice check
+                self.talk.clear()
+                mouth.stop()
+                pre.clear()
+                self.app.set_state("hearing")
+                self._hear(stream, stt, [], noise, wake_word=False, pushed=True)
+                continue
             if not s["listening"] or self.app.hud_listening:
                 self.app.set_state("paused")
                 continue
@@ -691,7 +706,7 @@ class Ears:
                     "speaking" if mouth.speaking else "follow" if follow else "idle"
                 )
 
-    def _hear(self, stream, stt, frames, noise, wake_word: bool) -> None:
+    def _hear(self, stream, stt, frames, noise, wake_word: bool, pushed: bool = False) -> None:
         s = self.app.s
         start = last_voice = time.time()
         voiced = bool(frames)
@@ -704,19 +719,21 @@ class Ears:
                 last_voice, voiced = time.time(), True
             if voiced and time.time() - last_voice > s["pause_s"]:
                 break
-            if not voiced and time.time() - start > 5:
+            if not voiced and time.time() - start > (8 if pushed else 5):
                 self.app.set_state("idle")
                 if wake_word:
-                    self.app.mouth.say("Yes, sir?")
+                    self.app.mouth.say("Yes?")
                     self.app.conversing = True
                 return
         audio = np.concatenate(frames).astype(np.float32) / 32768.0
         self.app.set_state("thinking")
         # beam 5 + the words Ultron hears most: as fast as greedy here, fewer mishearings
         # ("bug boundary"). For more accuracy set ULTRON_DESKTOP_STT=small (about 4x slower on CPU).
+        lang = s.get("language", "auto")
+        english_only = _STT_MODEL.endswith(".en")
         segs, _ = stt.transcribe(
             audio,
-            language="en",
+            language="en" if english_only or lang == "en" else (None if lang == "auto" else lang),
             beam_size=5,
             vad_filter=True,
             initial_prompt=_STT_HINTS,
@@ -727,10 +744,10 @@ class Ears:
         log.info("Heard: %s", text[:200])
         if not text or _HALLUCINATION.match(text):
             if wake_word:
-                self.app.mouth.say("Yes, sir?")
+                self.app.mouth.say("Yes?")
                 self.app.conversing = True
             return
-        if not voice_id.is_owner(audio):
+        if not pushed and not voice_id.is_owner(audio):
             log.info("Ignored: not the owner's voice")
             return
         if _LEARN.search(text):
@@ -773,7 +790,7 @@ def _hud_window() -> int:
         title, cls = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(64)
         user32.GetWindowTextW(hwnd, title, 64)
         user32.GetClassNameW(hwnd, cls, 64)
-        if title.value == "Ultron" and cls.value == "Chrome_WidgetWin_1":
+        if title.value in ("ARIA", "Ultron") and cls.value == "Chrome_WidgetWin_1":
             found.append(hwnd)
         return True
 
@@ -804,7 +821,7 @@ def open_hud() -> None:
             port = next((p for p in ports if _is_hud(p)), None)
             if port:
                 url = (
-                    f"http://localhost:{port}/ultron?app=1"  # app=1: the page can float
+                    f"http://localhost:{port}/?app=1"  # ARIA's home; app=1: the page can float
                 )
                 break
             time.sleep(1)
@@ -873,6 +890,9 @@ def orb_frames(state: str, size: int):
                     "RGBA",
                     (*ImageOps.grayscale(f).convert("RGB").split(), f.getchannel("A")),
                 )
+            else:  # ARIA's palette: the red neural orb becomes ice blue (swap red and blue)
+                r, g, b, a = f.split()
+                f = Image.merge("RGBA", (b, g, r, a))
             frames.append(f)
     return frames
 
@@ -924,10 +944,10 @@ class Widget:
         font = ("Segoe UI", max(10, round(self.SIZE * 0.16)), "bold")
         ty = self.SIZE + self.LABEL_H // 2
         self.canvas.create_text(
-            self.SIZE // 2 + 1, ty + 1, text="ULTRON", fill="#1a0202", font=font
+            self.SIZE // 2 + 1, ty + 1, text="ARIA", fill="#02040a", font=font
         )
         self.canvas.create_text(
-            self.SIZE // 2, ty, text="ULTRON", fill="#ff3b2e", font=font
+            self.SIZE // 2, ty, text="ARIA", fill="#c9d6f2", font=font
         )
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         x, y = app.s.get("widget_pos") or (sw - self.SIZE - 24, sh - self.SIZE - 90)
@@ -1076,24 +1096,24 @@ class Widget:
 
 class UltronApp:
     COLORS = {
-        "idle": (255, 40, 30),
-        "follow": (255, 90, 40),
-        "hearing": (255, 70, 50),
-        "thinking": (255, 150, 30),
-        "speaking": (255, 30, 20),
+        "idle": (143, 184, 255),
+        "follow": (170, 205, 255),
+        "hearing": (120, 200, 255),
+        "thinking": (170, 150, 255),
+        "speaking": (210, 225, 255),
         "paused": (110, 110, 110),
         "error": (180, 0, 200),
         "starting": (110, 110, 110),
     }
     TIPS = {
-        "idle": 'Ultron: say "Ultron"',
-        "follow": "Ultron: listening for your follow-up",
-        "hearing": "Ultron: hearing you",
-        "thinking": "Ultron: thinking",
-        "speaking": "Ultron: speaking",
-        "paused": "Ultron: microphone off",
-        "error": "Ultron: microphone problem (see desktop.log)",
-        "starting": "Ultron: starting up",
+        "idle": 'ARIA: tap Right Shift, or say "Ultron"',
+        "follow": "ARIA: listening for your follow-up",
+        "hearing": "ARIA: hearing you",
+        "thinking": "ARIA: thinking",
+        "speaking": "ARIA: speaking",
+        "paused": "ARIA: microphone off",
+        "error": "ARIA: microphone problem (see desktop.log)",
+        "starting": "ARIA: starting up",
     }
 
     def __init__(self):
@@ -1106,6 +1126,7 @@ class UltronApp:
         self.pilot = ""  # Pilot mode's status while it is on ("" = off)
         self.pilot_info = {"step": 0, "since": 0.0, "took": 0.0}
         self.conversing = False
+        self.popped = 0.0  # when Right Shift last popped the orb up
         self.state = ""
         self.icon = None
         self.done = False
@@ -1209,7 +1230,8 @@ class UltronApp:
             for n in list_mics()
         ]
         return pystray.Menu(
-            Item("Open Ultron", lambda *_: open_hud(), default=True),
+            Item("Open ARIA", lambda *_: open_hud(), default=True),
+            Item("Talk to ARIA (Right Shift)", lambda *_: self.talk_now()),
             Item(
                 "Floating widget",
                 lambda *_: self.toggle_widget(),
@@ -1246,6 +1268,15 @@ class UltronApp:
             Item("Quit Ultron", self.quit),
         )
 
+    def talk_now(self) -> None:
+        """Right Shift tap: pop the orb up and listen right away (no wake word)."""
+        self.mouth.stop()
+        if not self.s.get("widget", True):
+            self.s["widget"] = True
+            save_settings(self.s)
+        self.popped = time.time()
+        self.ears.talk.set()
+
     def toggle_widget(self) -> None:
         self.s["widget"] = not self.s.get("widget", True)
         save_settings(self.s)
@@ -1263,7 +1294,11 @@ class UltronApp:
         self.set_state("idle")
         threading.Thread(target=self._events, daemon=True, name="ultron-events").start()
         threading.Thread(target=self.ears.run, daemon=True, name="ultron-ears").start()
-        self.mouth.say("Ultron online.")
+        self.mouth.say("ARIA is ready.")
+        if self.s.get("hotkey", True):
+            from ultron import aria_hotkey
+
+            aria_hotkey.watch(self.talk_now)
 
     def run(self) -> None:
         import pystray
