@@ -545,6 +545,7 @@ class Ears:
         self.app = app
         self.restart = threading.Event()
         self.talk = threading.Event()  # Right Shift: listen now
+        self.ready = False  # the speech model is loaded
         self.holding = False  # the hotkey is held: listen until it is released
         self.release = threading.Event()  # the held hotkey came up
         self.dropped = False  # ...because it became a shortcut (typing): ignore what was heard
@@ -564,6 +565,9 @@ class Ears:
 
         stt = self._models()
         log.info("Ears ready")
+        self.ready = True
+        self.talk.clear()  # presses from before she could hear don't count
+        self.release.clear()
         voice_id.ensure_model()  # first start: fetch it now, for the voice setup
         while True:
             self.restart.clear()
@@ -606,6 +610,8 @@ class Ears:
             chunk = stream.read(CHUNK)[0][:, 0]
             if self.talk.is_set():  # the Shift hotkey: listen now
                 self.talk.clear()
+                if not self.holding:  # a tap: an old release must not end it at once
+                    self.release.clear()
                 mouth.stop()
                 pre.clear()
                 self.app.set_state("hearing")
@@ -1167,6 +1173,9 @@ class AriaApp:
 
     def talk_now(self) -> None:
         """Shift tap: listen right away (no wake word)."""
+        if not self.ears.ready:
+            log.info("Hotkey pressed while ARIA is still starting; try again in a moment")
+            return
         self.mouth.stop()
         self.popped = time.time()
         self.ears.talk.set()
@@ -1174,6 +1183,9 @@ class AriaApp:
     def hold(self, down: bool | None) -> None:
         """Hold-to-talk: listen while the hotkey is held; None = it turned into typing."""
         ears = self.ears
+        if down and not ears.ready:
+            log.info("Hotkey held while ARIA is still starting; try again in a moment")
+            return
         if down:
             ears.dropped, ears.holding = False, True
             ears.release.clear()
