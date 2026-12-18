@@ -86,7 +86,7 @@ export function EmailsPage() {
       <section className="flex w-[420px] shrink-0 flex-col border-e border-[var(--color-border-subtle)]">
         <div className="px-6 pb-4 pt-8">
           <div className="flex items-center justify-between">
-            <h1 className="aria-title text-[30px]">{t('emails')}</h1>
+            <h1 className="text-[24px] font-semibold">{t('emails')}</h1>
             <div className="flex gap-1">
               <button className="aria-icon-btn" onClick={() => load()} aria-label={t('refresh')}>
                 <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />

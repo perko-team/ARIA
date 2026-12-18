@@ -161,7 +161,7 @@ def test_desktop_is_aria():
 
 def test_desktop_prefs(client, tmp_path, monkeypatch):
     monkeypatch.setattr(aria_routes, "desktop_prefs_path", lambda: tmp_path / "aria-desktop.json")
-    assert client.get("/v1/aria/desktop").json() == {"hotkey": "right", "always_show": False}
+    assert client.get("/v1/aria/desktop").json() == {"hotkey": "right", "always_show": True}
     assert client.post("/v1/aria/desktop", json={"hotkey": "left"}).json()["hotkey"] == "left"
     assert client.post("/v1/aria/desktop", json={"hotkey": "bogus", "always_show": True}).json() == {
         "hotkey": "left",

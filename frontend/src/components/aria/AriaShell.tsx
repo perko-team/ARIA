@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { Home, MessageCircle, ListChecks, Mail, Settings2 } from 'lucide-react';
 import { ApprovalBell } from '../ApprovalBell';
 import { checkHealth } from '../../lib/api';
-import { useAssistant, useOrbState } from '../../lib/aria-assistant';
+import { useAssistant } from '../../lib/aria-assistant';
 import { interrupt } from '../../lib/aria-voice';
 import { useDirection, useT } from '../../lib/aria-i18n';
-import { AriaOrb } from './AriaOrb';
+import { AriaIsland, type AriaState } from './AriaIsland';
 
 const MAIN = [
-  { path: '/', icon: Home, key: 'home' },
-  { path: '/assistant', icon: MessageCircle, key: 'assistant' },
-  { path: '/tasks', icon: ListChecks, key: 'tasks' },
-  { path: '/emails', icon: Mail, key: 'emails' },
-  { path: '/settings', icon: Settings2, key: 'settings' },
+  { path: '/', key: 'home' },
+  { path: '/assistant', key: 'assistant' },
+  { path: '/tasks', key: 'tasks' },
+  { path: '/emails', key: 'emails' },
+  { path: '/settings', key: 'settings' },
 ] as const;
 
 
@@ -21,8 +20,9 @@ export function AriaShell() {
   const t = useT();
   useDirection();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const orb = useOrbState();
+  const { pathname, search } = useLocation();
+  // ?island=thinking shows one state (for checking the look)
+  const preview = new URLSearchParams(search).get('island') as AriaState | null;
   const [online, setOnline] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -57,44 +57,44 @@ export function AriaShell() {
   const isActive = (p: string) => (p === '/' ? pathname === '/' : pathname.startsWith(p));
 
   return (
-    <div className="relative flex h-full w-full overflow-hidden text-[var(--color-text)]">
-      <div className="aria-backdrop" aria-hidden />
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)]">
       <ApprovalBell />
-
-      <aside className="relative z-10 flex w-[248px] shrink-0 flex-col border-e border-[var(--color-border-subtle)] bg-[var(--color-sidebar)] px-4 pb-4 pt-6 backdrop-blur-2xl">
-        <button onClick={() => navigate('/')} className="mb-8 flex items-center gap-3 px-2 cursor-pointer" aria-label="ARIA home">
-          <div className="relative -m-2"><AriaOrb state={orb} size={44} /></div>
-          <div className="text-start">
-            <div className="aria-silver-text text-[19px] font-medium tracking-[0.32em]">ARIA</div>
-            <div className="text-[10.5px] tracking-[0.12em] text-[var(--color-text-tertiary)] uppercase">{t(orb)}</div>
-          </div>
+      {/* One bar on the page ground: wordmark and links on the start, ARIA's island in the middle. */}
+      <header className="relative z-10 flex h-14 shrink-0 items-center gap-6 px-6">
+        <div className="flex items-center gap-4">
+        <button onClick={() => navigate('/')} className="cursor-pointer text-[15px] font-semibold tracking-[0.08em]" aria-label="ARIA home">
+          ARIA
         </button>
-
-        <nav className="flex flex-col gap-1 px-1">
-          {MAIN.map(({ path, icon: Icon, key }) => (
-            <button key={path} className="aria-nav-item" data-active={isActive(path)} onClick={() => navigate(path)}>
-              <Icon size={17} strokeWidth={1.6} />
-              <span>{t(key)}</span>
+        <nav className="hidden items-center lg:flex">
+          {MAIN.map(({ path, key }) => (
+            <button key={path} className="aria-nav-item" data-active={isActive(path)} aria-current={isActive(path) ? 'page' : undefined} onClick={() => navigate(path)}>
+              {t(key)}
             </button>
           ))}
         </nav>
-
-        <div className="mt-auto px-2">
-          <div className="aria-hairline mb-4" />
-          <div className="flex items-center gap-2 text-[12px] text-[var(--color-text-tertiary)]">
-            <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{
-                background: online === false ? 'var(--color-error)' : online ? 'var(--color-success)' : 'var(--color-text-tertiary)',
-                boxShadow: online ? '0 0 8px var(--color-success)' : undefined,
-              }}
-            />
-            {online === false ? t('backendOffline') : 'Local · private'}
+        </div>
+        {/* Centred on the window, like a phone's island; narrower than the gap between the clusters. */}
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
+          <div className="pointer-events-auto flex max-w-[calc(100vw-200px)] justify-center lg:max-w-[max(240px,calc(100vw-1040px))]">
+            <AriaIsland preview={preview ?? undefined} />
           </div>
         </div>
-      </aside>
-
-      <main className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="ms-auto flex items-center gap-2 pe-12 text-[12px] text-[var(--color-text-tertiary)]">
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ background: online === false ? 'var(--color-error)' : online ? 'var(--color-success)' : '#5c5f66' }}
+          />
+          <span className="hidden sm:inline">{online === false ? t('backendOffline') : t('online')}</span>
+        </div>
+      </header>
+      <nav className="flex shrink-0 gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
+        {MAIN.map(({ path, key }) => (
+          <button key={path} className="aria-nav-item shrink-0" data-active={isActive(path)} onClick={() => navigate(path)}>
+            {t(key)}
+          </button>
+        ))}
+      </nav>
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <Outlet />
       </main>
     </div>

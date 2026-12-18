@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ArrowUp, Mic, Plus, Square, Trash2, Volume2, VolumeX, Wrench } from 'lucide-react';
-import { AriaOrb } from '../../components/aria/AriaOrb';
-import { micLevel, useAssistant, useOrbState, type AriaMessage } from '../../lib/aria-assistant';
+import { micLevel, useAssistant, useAriaState, type AriaMessage } from '../../lib/aria-assistant';
 import { interrupt, speak, speechLevel, useSpeaking, useVoicePrefs } from '../../lib/aria-voice';
 import { useT } from '../../lib/aria-i18n';
 
@@ -15,7 +14,7 @@ export function AssistantPage() {
   const { sessions, activeId, phase, interim, micError, activeTool } = useAssistant();
   const { send, stop, toggleListening, newSession, selectSession, deleteSession } = useAssistant.getState();
   const speaking = useSpeaking((s) => s.speaking);
-  const orb = useOrbState();
+  const orb = useAriaState();
   const session = sessions.find((s) => s.id === activeId) ?? null;
   const [text, setText] = useState('');
   const scroller = useRef<HTMLDivElement>(null);
@@ -87,7 +86,6 @@ export function AssistantPage() {
       <section className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-[var(--color-border-subtle)] py-4 ps-8 pe-16">
           <div className="flex items-center gap-3">
-            <AriaOrb state={orb} size={40} level={level} />
             <div>
               <div className="text-[14.5px] font-medium" dir="auto">{session?.title ?? t('assistant')}</div>
               <div className="flex items-center gap-1.5 text-[12px] text-[var(--color-text-tertiary)]">
@@ -121,8 +119,7 @@ export function AssistantPage() {
           <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-8 py-10">
             {!session?.messages.length && (
               <div className="aria-rise flex flex-col items-center pt-10 text-center">
-                <AriaOrb state={orb} size={220} level={level} />
-                <h2 className="aria-title mt-4 text-[30px]">{lang === 'he' ? 'במה אוכל לעזור?' : 'How can I help?'}</h2>
+                <h2 className="text-[20px] font-semibold">{lang === 'he' ? 'במה אוכל לעזור?' : 'How can I help?'}</h2>
                 <p className="mt-2 max-w-[420px] text-[14px] text-[var(--color-text-secondary)]">
                   {lang === 'he'
                     ? 'דבר או כתוב. אני יכולה לנהל משימות ותזכורות, לקרוא ולנסח מיילים, לחפש ברשת ולשלוט במחשב.'

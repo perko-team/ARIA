@@ -112,8 +112,7 @@ export function TasksPage() {
         <div className="min-w-0">
           <div className="aria-rise flex items-end justify-between">
             <div>
-              <div className="aria-eyebrow">{t('personal')}</div>
-              <h1 className="aria-title mt-2 text-[38px]">{t('tasks')}</h1>
+              <h1 className="text-[24px] font-semibold">{t('tasks')}</h1>
             </div>
             <button className="aria-btn" onClick={byVoice}>
               <Mic size={15} /> {t('byVoice')}

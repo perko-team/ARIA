@@ -1,5 +1,5 @@
 """ARIA desktop app: a tray icon that keeps ARIA running in the background,
-and a floating orb that pops up when you tap the Shift hotkey.
+and a status island at the top of the screen; tap the Shift hotkey to talk.
 
 Run:  .venv\\Scripts\\pythonw.exe -m aria.aria_desktop
 (the tray menu can also make it start with Windows).
@@ -653,9 +653,9 @@ class Ears:
         while time.time() - start < 20:
             chunk = stream.read(CHUNK)[0][:, 0]
             frames.append(chunk)
-            if float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2))) > max(
-                noise * 2.5, 400
-            ):
+            rms = float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
+            self.app.level = min(1.0, rms / 4000)
+            if rms > max(noise * 2.5, 400):
                 last_voice, voiced = time.time(), True
             # After a key press, give the user a moment to start: a key click or a breath
             # right at the start must not end the recording before they speak.
@@ -680,6 +680,7 @@ class Ears:
             "en" if english_only or lang == "en" else (None if lang == "auto" else lang),
         )
         log.info("Heard: %s", text[:200])
+        self.app.heard = text
         if not text or _HALLUCINATION.match(text):
             return
         if not pushed and not voice_id.is_owner(audio):
@@ -832,118 +833,47 @@ def float_hud(on: bool) -> None:
         _HUD_RECT.clear()
 
 
-def orb_frames(state: str, size: int):
-    """The floating orb: loops rendered from the HUD's v3 neural orb (scripts/make_widget_orb.py)."""
-    from PIL import Image, ImageOps, ImageSequence
-
-    look = {"follow": "hearing", "starting": "idle", "paused": "idle"}.get(state, state)
-    frames = []
-    with Image.open(Path(__file__).with_name("widget_orb") / f"{look}.webp") as im:
-        for f in ImageSequence.Iterator(im):
-            f = f.convert("RGBA").resize((size, size), Image.LANCZOS)
-            if state in (
-                "starting",
-                "paused",
-            ):  # grey while starting up or with the mic off
-                f = Image.merge(
-                    "RGBA",
-                    (*ImageOps.grayscale(f).convert("RGB").split(), f.getchannel("A")),
-                )
-            else:  # ARIA's palette: the red neural orb becomes ice blue (swap red and blue)
-                r, g, b, a = f.split()
-                f = Image.merge("RGBA", (b, g, r, a))
-            frames.append(f)
-    return frames
-
-
 class Widget:
-    """Small always-on-top orb: dim when idle, bright while you talk to Aria. Click = open Aria, drag = move."""
+    """ARIA's island: a black pill at the top centre of the screen, always there. It widens
+    while she listens, thinks or speaks (aria_island draws it). Click = talk, right-click = menu."""
 
     KEY = "#010203"  # this colour is see-through on Windows
-    ALPHA = {
-        "idle": 0.9,
-        "follow": 1.0,
-        "hearing": 1.0,
-        "thinking": 1.0,
-        "speaking": 1.0,
-        "paused": 0.55,
-        "error": 0.9,
-        "starting": 0.6,
-    }
-    ACTIVE = ("hearing", "thinking", "speaking", "follow")
-    SIZE = 96
 
     def __init__(self, app: AriaApp):
         import tkinter as tk
 
+        from aria import aria_island
+
         self.app = app
-        self.SIZE = round(
-            96 * ctypes.windll.user32.GetDpiForSystem() / 96
-        )  # same look at any display scale
+        self.k = ctypes.windll.user32.GetDpiForSystem() / 96  # same look at any display scale
+        self.W, self.H = round(aria_island.W_MAX * self.k), round(aria_island.H * self.k)
         self.root = tk.Tk()
         self.root.withdraw()
         self.win = tk.Toplevel(self.root)
         self.win.overrideredirect(True)
-        self.win.attributes(
-            "-topmost", True, "-transparentcolor", self.KEY, "-alpha", 0.4
-        )
+        self.win.attributes("-topmost", True, "-transparentcolor", self.KEY)
         self.win.configure(bg=self.KEY)
-        self.LABEL_H = 0  # just the orb, no name under it
-        self.canvas = tk.Canvas(
-            self.win,
-            width=self.SIZE,
-            height=self.SIZE + self.LABEL_H,
-            bg=self.KEY,
-            highlightthickness=0,
-            bd=0,
-        )
-        self.canvas.pack()
-        self.img = self.canvas.create_image(0, 0, anchor="nw")
-        # "ARIA" under the orb — shadow first for legibility on any wallpaper.
-        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        x, y = app.s.get("widget_pos") or (sw - self.SIZE - 24, sh - self.SIZE - 90)
-        # keep it on screen, counting every monitor (the virtual desktop)
-        m = ctypes.windll.user32.GetSystemMetrics
-        vx, vy, vw, vh = m(76), m(77), m(78), m(79)
-        x, y = (
-            min(max(vx, x), vx + vw - self.SIZE),
-            min(max(vy, y), vy + vh - self.SIZE),
-        )
-        self.win.geometry(f"{self.SIZE}x{self.SIZE + self.LABEL_H}+{x}+{y}")
-        self.frames: dict[str, list] = {}
-        self.tick, self.press, self.shown = 0, None, None
-        # Rendering all looks takes a few seconds, so do it off the UI thread.
-        self.pil: dict[str, list] = {}
-
-        def render():
-            try:
-                for st in (
-                    "idle",
-                    "starting",
-                    "paused",
-                    "hearing",
-                    "speaking",
-                    "thinking",
-                    "follow",
-                    "error",
-                ):
-                    self.pil[st] = orb_frames(st, self.SIZE)
-            except Exception:
-                log.exception("Orb rendering failed")
-
-        threading.Thread(target=render, daemon=True, name="aria-orb").start()
+        self.label = tk.Label(self.win, bg=self.KEY, bd=0, highlightthickness=0)
+        self.label.pack()
+        sw = self.root.winfo_screenwidth()
+        self.win.geometry(f"{self.W}x{self.H}+{(sw - self.W) // 2}+{round(8 * self.k)}")
+        self.tick, self.width, self.last, self.shown = 0, 0.0, None, True
         self._pill_init(tk, sw)
         self.menu = tk.Menu(self.win, tearoff=0)
-        self.menu.add_command(label="Open Aria", command=open_hud)
-        self.menu.add_command(label="Hide this widget", command=app.toggle_widget)
-        for ev, fn in (
-            ("<ButtonPress-1>", self._down),
-            ("<B1-Motion>", self._drag),
-            ("<ButtonRelease-1>", self._up),
-            ("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root)),
-        ):
-            self.canvas.bind(ev, fn)
+        self.menu.add_command(label="Open ARIA", command=open_hud)
+        self.menu.add_command(label="Talk to ARIA", command=app.talk_now)
+        self.menu.add_command(label="Hide the island", command=app.toggle_widget)
+        self.label.bind("<Button-1>", self._click)
+        self.label.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
         self._frame()
+
+    def _click(self, e) -> None:  # noqa: ANN001
+        # only the pill itself; the see-through sides do nothing
+        if abs(e.x - self.W / 2) <= self.width / 2:
+            if self.app.state in ("speaking", "thinking"):
+                self.app.mouth.stop()
+            else:
+                self.app.talk_now()
 
     def _pill_init(self, tk, sw: int) -> None:  # noqa: ANN001
         """Pilot mode's pill (drawn by pilot_pill): top centre, see-through to clicks."""
@@ -991,54 +921,41 @@ class Widget:
         self.pill_img = ImageTk.PhotoImage(img)  # kept: Tk drops unreferenced images
         self.pill_label.configure(image=self.pill_img)
 
-    def _down(self, e):
-        self.press = [e.x_root, e.y_root, self.win.winfo_x(), self.win.winfo_y(), False]
-
-    def _drag(self, e):
-        x0, y0, wx, wy, moved = self.press
-        dx, dy = e.x_root - x0, e.y_root - y0
-        if moved or abs(dx) + abs(dy) > 4:
-            self.press[4] = True
-            self.win.geometry(f"+{wx + dx}+{wy + dy}")
-
-    def _up(self, _e):
-        if self.press and self.press[4]:
-            self.app.s["widget_pos"] = [self.win.winfo_x(), self.win.winfo_y()]
-            save_settings(self.app.s)
-        else:
-            open_hud()
-        self.press = None
-
     def _frame(self):
+        from PIL import ImageTk
+
+        from aria import aria_island
+
         if self.app.done:
             self.root.destroy()
             return
         self._pill_frame()
-        state = self.app.state or "starting"
-        # Hidden until you tap the Shift hotkey; it stays while ARIA hears, thinks or speaks,
-        # then fades away a few seconds later. "Always show the orb" in Settings keeps it up.
-        now = time.time()
-        if state in self.ACTIVE and now - self.app.popped < 30:
-            self.app.popped = now
-        visible = bool(self.app.desktop_pref("always_show")) or now - self.app.popped < 4
+        # Pilot mode's own pill takes the same spot while it runs.
+        visible = (
+            not self.pill_shown
+            and self.app.s.get("widget", True)
+            and self.app.desktop_pref("always_show") is not False
+        )
         if visible != self.shown:
             (self.win.deiconify if visible else self.win.withdraw)()
             self.shown = visible
         if visible:
-            self.win.attributes("-topmost", True, "-alpha", self.ALPHA[state])
-            from PIL import ImageTk
-
-            for st in (
-                state,
-                "idle",
-            ):  # the idle look stands in until this state's frames are drawn
-                if st not in self.frames and st in self.pil:
-                    self.frames[st] = [ImageTk.PhotoImage(f) for f in self.pil[st]]
-            frames = self.frames.get(state) or self.frames.get("idle")
-            if frames:
-                self.tick += 1
-                i = self.tick
-                self.canvas.itemconfigure(self.img, image=frames[i % len(frames)])
+            state = self.app.state or "starting"
+            heard = self.app.heard if state in aria_island.WORDS else ""
+            goal = aria_island.target_width(state, heard, self.k)
+            self.width += (goal - self.width) * 0.28  # eases toward its size, like a spring
+            if abs(goal - self.width) < 0.5:
+                self.width = goal
+            moving = state in ("thinking", "hearing", "follow", "speaking") or self.width != goal
+            self.tick += 1
+            level = self.app.level if state in ("hearing", "follow") else 0.5
+            key = (state, round(self.width), heard, self.tick if moving else 0)
+            if key != self.last:  # at rest nothing changes, nothing is drawn
+                self.last = key
+                img = aria_island.render(state, round(self.width), heard, level, self.tick, self.k)
+                self.img = ImageTk.PhotoImage(img)  # kept: Tk drops unreferenced images
+                self.label.configure(image=self.img)
+                self.win.attributes("-topmost", True)
         self.root.after(33, self._frame)  # ~30 fps
 
     def run(self):
@@ -1080,7 +997,9 @@ class AriaApp:
         self.pilot = ""  # Pilot mode's status while it is on ("" = off)
         self.pilot_info = {"step": 0, "since": 0.0, "took": 0.0}
         self.conversing = False
-        self.popped = 0.0  # when the Shift hotkey last popped the orb up (or ARIA last talked)
+        self.popped = 0.0  # when the Shift hotkey was last tapped
+        self.heard = ""  # what ARIA last heard, shown in the island
+        self.level = 0.0  # microphone level while she listens (0-1), for the island's meter
         self._prefs: dict = {}
         self._prefs_at = 0.0
         self.state = ""
@@ -1189,12 +1108,12 @@ class AriaApp:
             Item("Open ARIA", lambda *_: open_hud(), default=True),
             Item("Talk to ARIA (Right Shift)", lambda *_: self.talk_now()),
             Item(
-                "Floating widget",
+                "Status island",
                 lambda *_: self.toggle_widget(),
                 checked=lambda _i: self.s.get("widget", True),
             ),
             Item(
-                'Listening ("Aria")',
+                "Listen for follow-ups",
                 self._toggle("listening"),
                 checked=lambda _i: self.s["listening"],
             ),
@@ -1215,17 +1134,11 @@ class AriaApp:
                 checked=lambda _i: bool(self.pilot),
             ),
             pystray.Menu.SEPARATOR,
-            Item(
-                "Support Aria",
-                lambda *_: webbrowser.open(
-                    "https://github.com/codeWithNitish01/OpenAria#support-aria"
-                ),
-            ),
             Item("Quit Aria", self.quit),
         )
 
     def desktop_pref(self, name: str):
-        """ARIA's desktop settings (hotkey, always show the orb), set from the app's Settings.
+        """ARIA's desktop settings (the hotkey), set from the app's Settings.
         Re-read at most every 2 s, so changes apply without a restart."""
         from aria.server.aria_routes import read_desktop_prefs
 
@@ -1235,7 +1148,7 @@ class AriaApp:
         return self._prefs.get(name)
 
     def talk_now(self) -> None:
-        """Right Shift tap: pop the orb up and listen right away (no wake word)."""
+        """Shift tap: listen right away (no wake word)."""
         self.mouth.stop()
         self.popped = time.time()
         self.ears.talk.set()
@@ -1321,12 +1234,12 @@ def main() -> None:
             open_hud()
             time.sleep(3)
         return
-    try:  # draw the orb at real pixels (sharp) instead of letting Windows stretch it
+    try:  # draw the island at real pixels (sharp) instead of letting Windows stretch it
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
         pass
     load_env()
-    open_hud()  # always show the window with the orb, also after a restart
+    open_hud()  # always show the window, also after a restart
     try:
         AriaApp().run()
     except Exception:

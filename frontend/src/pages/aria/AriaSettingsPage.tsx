@@ -11,8 +11,7 @@ export function AriaSettingsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="mx-auto w-full max-w-[980px] px-10 pt-10">
-        <div className="aria-eyebrow aria-rise">ARIA</div>
-        <h1 className="aria-title aria-rise mt-2 text-[38px]">{t('settings')}</h1>
+        <h1 className="text-[24px] font-semibold">{t('settings')}</h1>
       </div>
       <PersonalSettings />
     </div>
@@ -133,8 +132,8 @@ function DesktopSettings() {
         />
       </Row>
       <Row
-        label={he ? 'להציג את הכדור תמיד' : 'Always show the orb'}
-        hint={he ? 'כבוי: הכדור מופיע רק כשמקישים על המקש או כשהיא מדברת' : 'Off: the orb appears only when you tap the key or while ARIA talks'}
+        label={he ? 'להציג את האי בראש המסך' : 'Show the status island'}
+        hint={he ? 'גלולה קטנה בראש המסך שמראה אם ARIA מקשיבה, חושבת או מדברת' : 'A small pill at the top of the screen that shows when ARIA listens, thinks or speaks'}
       >
         <Toggle on={prefs.always_show} onChange={(v) => void save({ always_show: v })} />
       </Row>

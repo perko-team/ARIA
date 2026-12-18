@@ -194,7 +194,7 @@ def desktop_prefs_path():
     return get_config_dir() / "aria-desktop.json"
 
 
-DESKTOP_DEFAULTS: dict[str, Any] = {"hotkey": "right", "always_show": False}
+DESKTOP_DEFAULTS: dict[str, Any] = {"hotkey": "right", "always_show": True}  # always_show: the island
 
 
 def read_desktop_prefs() -> dict[str, Any]:

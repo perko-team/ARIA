@@ -6,7 +6,7 @@ import { persist } from 'zustand/middleware';
 import { apiFetch, transcribeAudio } from './api';
 import { splitStatusFrames, type OrbEvent } from './orbStates';
 import { interrupt, speak, sentences, useSpeaking, useVoicePrefs, isHebrew } from './aria-voice';
-import type { AriaOrbState } from '../components/aria/AriaOrb';
+import type { AriaState } from '../components/aria/AriaIsland';
 
 export interface AriaMessage {
   id: string;
@@ -335,8 +335,8 @@ export const useAssistant = create<AssistantStore>()(
   ),
 );
 
-/** The orb's look from the assistant phase and whether ARIA is talking. */
-export function useOrbState(): AriaOrbState {
+/** ARIA's state from the assistant phase and whether ARIA is talking. */
+export function useAriaState(): AriaState {
   const phase = useAssistant((s) => s.phase);
   const speaking = useSpeaking((s) => s.speaking);
   if (phase === 'listening') return 'listening';
