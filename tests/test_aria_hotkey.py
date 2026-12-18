@@ -66,3 +66,15 @@ def test_transcribe_keeps_to_hebrew_or_english():
     assert calls == [None, "he"]
     calls.clear()
     assert aria_desktop.transcribe(STT(), None, "en") == "in en" and calls == ["en"]
+
+
+def test_holding_the_key_alone_is_hold_to_talk():
+    from aria.aria_hotkey import TapDetector
+
+    d = TapDetector()
+    d.feed(0.0, True, False)
+    assert not d.holding(0.3)  # still could be a tap
+    assert d.holding(0.9)  # held alone past a tap: talk while held
+    d.feed(1.0, True, True)  # a letter while held: typing capitals
+    assert not d.holding(1.1)
+    assert d.feed(1.5, False, False) is False  # a long hold is never also a tap

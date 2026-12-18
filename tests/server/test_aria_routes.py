@@ -155,7 +155,7 @@ def test_desktop_is_aria():
     src = Path(aria_routes.__file__).parents[1] / "aria_desktop.py"
     text = src.read_text(encoding="utf-8")
     ast.parse(text)
-    assert "aria_hotkey.watch(self.talk_now" in text
+    assert "aria_hotkey.watch(" in text and "self.talk_now, key=" in text
     assert "You are ARIA" in text and "'sir'" not in text
 
 

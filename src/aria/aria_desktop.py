@@ -545,6 +545,9 @@ class Ears:
         self.app = app
         self.restart = threading.Event()
         self.talk = threading.Event()  # Right Shift: listen now
+        self.holding = False  # the hotkey is held: listen until it is released
+        self.release = threading.Event()  # the held hotkey came up
+        self.dropped = False  # ...because it became a shortcut (typing): ignore what was heard
 
     def _models(self):
         from faster_whisper import WhisperModel
@@ -635,19 +638,31 @@ class Ears:
         s = self.app.s
         start = last_voice = time.time()
         voiced = bool(frames)
-        while time.time() - start < 20:
+        peak = 0.0
+        while time.time() - start < (60 if pushed else 20):
             chunk = stream.read(CHUNK)[0][:, 0]
             frames.append(chunk)
             rms = float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
+            peak = max(peak, rms)
             self.app.level = min(1.0, rms / 4000)
             if rms > max(noise * 2.5, 400):
                 last_voice, voiced = time.time(), True
             if pushed and self.talk.is_set():  # a second tap: done talking, answer now
                 self.talk.clear()
                 if not voiced:
+                    log.info("Second tap before any speech: stopped listening")
                     self.app.set_state("idle")
                     return
                 break
+            if pushed and self.release.is_set():  # the held key came up
+                self.release.clear()
+                if self.dropped or not voiced:
+                    log.info("Hotkey released: %s", "typing, ignored" if self.dropped else "no speech heard")
+                    self.app.set_state("idle")
+                    return
+                break
+            if self.holding:  # held: no end on a pause, only on release
+                continue
             # After a key press, give the user a moment to start: a key click or a breath
             # right at the start must not end the recording before they speak.
             if (
@@ -657,6 +672,12 @@ class Ears:
             ):
                 break
             if not voiced and time.time() - start > (8 if pushed else 5):
+                if pushed:
+                    log.info(
+                        "Heard nothing in 8 s (loudest %.0f, speech starts at %.0f): is the mic muted or too quiet?",
+                        peak,
+                        max(noise * 2.5, 400),
+                    )
                 self.app.set_state("idle")
                 return
         audio = np.concatenate(frames).astype(np.float32) / 32768.0
@@ -1150,6 +1171,17 @@ class AriaApp:
         self.popped = time.time()
         self.ears.talk.set()
 
+    def hold(self, down: bool | None) -> None:
+        """Hold-to-talk: listen while the hotkey is held; None = it turned into typing."""
+        ears = self.ears
+        if down:
+            ears.dropped, ears.holding = False, True
+            ears.release.clear()
+            self.talk_now()
+        else:
+            ears.dropped, ears.holding = down is None, False
+            ears.release.set()
+
     def toggle_widget(self) -> None:
         self.s["widget"] = not self.s.get("widget", True)
         save_settings(self.s)
@@ -1175,7 +1207,9 @@ class AriaApp:
         if self.s.get("hotkey", True):
             from aria import aria_hotkey
 
-            aria_hotkey.watch(self.talk_now, key=lambda: self.desktop_pref("hotkey"))
+            aria_hotkey.watch(
+                self.talk_now, key=lambda: self.desktop_pref("hotkey"), on_hold=self.hold
+            )
         try:
             ensure_services()
         except Exception:
@@ -1243,6 +1277,11 @@ def main() -> None:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
         pass
+    import faulthandler
+
+    # Native crashes (audio, speech model) skip Python's error handling; this writes
+    # where they happened, so a restart in the log can be traced.
+    faulthandler.enable(open(HOME_DIR / "desktop-crash.log", "a"), all_threads=True)  # noqa: SIM115
     load_env()
     if "--open" in sys.argv:  # the shortcut opens the dashboard; starting with Windows does not
         open_hud()

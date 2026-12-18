@@ -69,15 +69,21 @@ class TapDetector:
             self.last_tap = now
         return tap
 
+    def holding(self, now: float) -> bool:
+        """The key is still down, alone, past a tap's length: hold-to-talk."""
+        return self.down_at is not None and not self.spoiled and now - self.down_at > self.max_hold
+
 
 def watch(
     on_tap: Callable[[], None],
     key: Callable[[], str] = lambda: "right",
     poll: float = 0.02,
+    on_hold: Callable[[bool | None], None] | None = None,
 ) -> threading.Thread | None:
     """Start the background watcher (Windows). Returns None elsewhere.
     `key()` names the Shift to watch ("right", "left" or "off"); it is read every poll,
-    so a change in ARIA's settings applies at once."""
+    so a change in ARIA's settings applies at once. Holding the key alone calls
+    on_hold(True) and, on release, on_hold(False): talk while it is held."""
     if sys.platform != "win32":
         return None
     import ctypes
@@ -88,7 +94,7 @@ def watch(
 
     def loop() -> None:
         log.info("Hotkey ready: tap %s to talk to ARIA", NAMES.get(key(), key()))
-        was_down = False
+        was_down = held_talk = False
         while True:
             try:
                 vk = KEYS.get(key())
@@ -102,7 +108,15 @@ def watch(
                 if rshift and not was_down:
                     log.info("Key down%s", f" with key(s) {[hex(k) for k in held]}" if held else "")
                 was_down = rshift
-                if det.feed(time.monotonic(), rshift, other):
+                now = time.monotonic()
+                if on_hold and not held_talk and det.holding(now):
+                    held_talk = True
+                    log.info("Hotkey held: listening until it is released")
+                    on_hold(True)
+                if held_talk and (not rshift or other):
+                    held_talk = False
+                    on_hold(None if other else False)  # None: it became a shortcut, drop it
+                if det.feed(now, rshift, other):
                     log.info("Hotkey tap: talk to ARIA")
                     on_tap()
             except Exception:
