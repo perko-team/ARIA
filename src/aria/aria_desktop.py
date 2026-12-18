@@ -876,7 +876,8 @@ class Widget:
         self.label.pack()
         sw = self.root.winfo_screenwidth()
         self.win.geometry(f"{self.W}x{self.H}+{(sw - self.W) // 2}+{round(8 * self.k)}")
-        self.tick, self.width, self.last, self.shown, self.moving = 0, 0.0, None, True, True
+        self.tick, self.width, self.last, self.moving = 0, 0.0, None, True
+        self.shown: bool | None = None  # logged on the first frame
         self._pill_init(tk, sw)
         self.menu = tk.Menu(self.win, tearoff=0)
         self.menu.add_command(label="Open ARIA", command=open_hud)
@@ -884,6 +885,8 @@ class Widget:
         self.menu.add_command(label="Hide the island", command=app.toggle_widget)
         self.label.bind("<Button-1>", self._click)
         self.label.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
+        self.root.report_callback_exception = lambda *exc: log.error("Island error", exc_info=exc)
+        log.info("Island ready (%dx%d at the top centre)", self.W, self.H)
         self._frame()
 
     def _click(self, e) -> None:  # noqa: ANN001
@@ -941,6 +944,13 @@ class Widget:
         self.pill_label.configure(image=self.pill_img)
 
     def _frame(self):
+        try:
+            self._draw()
+        except Exception:  # Tk would swallow it and the island would freeze silently
+            log.exception("Island frame failed")
+            self.root.after(1000, self._frame)
+
+    def _draw(self):
         from PIL import ImageTk
 
         from aria import aria_island
@@ -952,12 +962,19 @@ class Widget:
         # Pilot mode's own pill takes the same spot while it runs.
         visible = (
             not self.pill_shown
-            and self.app.s.get("widget", True)
+            and self.app.s.get("island_on", True)
             and self.app.desktop_pref("island") is not False
         )
         if visible != self.shown:
             (self.win.deiconify if visible else self.win.withdraw)()
             self.shown = visible
+            log.info(
+                "Island %s (tray: %s, settings: %s, pilot: %s)",
+                "shown" if visible else "hidden",
+                self.app.s.get("island_on", True),
+                self.app.desktop_pref("island"),
+                self.pill_shown,
+            )
         self.moving = False
         if visible:
             state = self.app.state or "starting"
@@ -1134,7 +1151,7 @@ class AriaApp:
             Item(
                 "Status island",
                 lambda *_: self.toggle_widget(),
-                checked=lambda _i: self.s.get("widget", True),
+                checked=lambda _i: self.s.get("island_on", True),
             ),
             Item(
                 "Listen for follow-ups",
@@ -1195,7 +1212,7 @@ class AriaApp:
             ears.release.set()
 
     def toggle_widget(self) -> None:
-        self.s["widget"] = not self.s.get("widget", True)
+        self.s["island_on"] = not self.s.get("island_on", True)
         save_settings(self.s)
 
     def quit(self, icon, _item) -> None:
