@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from ultron.agents._stubs import AgentContext
-from ultron.agents.native_openhands import NativeOpenHandsAgent
-from ultron.core.events import EventBus, EventType
-from ultron.core.registry import AgentRegistry
-from ultron.core.types import Conversation, Message, Role, ToolCall, ToolResult
-from ultron.tools._stubs import BaseTool, ToolSpec
+from aria.agents._stubs import AgentContext
+from aria.agents.native_openhands import NativeOpenHandsAgent
+from aria.core.events import EventBus, EventType
+from aria.core.registry import AgentRegistry
+from aria.core.types import Conversation, Message, Role, ToolCall, ToolResult
+from aria.tools._stubs import BaseTool, ToolSpec
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -579,8 +579,8 @@ class TestUrlExpansion:
     ):
         import httpx
 
-        from ultron.core.events import EventBus, EventType
-        from ultron.security.capabilities import CapabilityPolicy
+        from aria.core.events import EventBus, EventType
+        from aria.security.capabilities import CapabilityPolicy
 
         class _RecordingLimiter:
             def __init__(self):

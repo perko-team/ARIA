@@ -1,10 +1,10 @@
-"""Ultron opens a site in the user's Edge once, not a new tab each time."""
+"""Aria opens a site in the user's Edge once, not a new tab each time."""
 
 import sys
 
 import pytest
 
-from ultron.server import pc_control
+from aria.server import pc_control
 
 
 def test_open_website_does_not_reopen_the_same_site(monkeypatch):
@@ -24,16 +24,16 @@ def test_open_website_does_not_reopen_the_same_site(monkeypatch):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="desktop control is Windows-only")
 def test_click_prefers_the_link_over_the_list_holding_it(monkeypatch):
-    from ultron.server import desktop_control as dc
+    from aria.server import desktop_control as dc
 
-    box = dc._El("Top repositories a/OpenUltron a/zenvoy", "Group", 1, 1, False)
-    link = dc._El("a/OpenUltron", "Hyperlink", 2, 2, False)
+    box = dc._El("Top repositories a/OpenAria a/zenvoy", "Group", 1, 1, False)
+    link = dc._El("a/OpenAria", "Hyperlink", 2, 2, False)
     monkeypatch.setattr(dc, "_snapshot", lambda win, fresh=False: [box, link])
-    assert dc._find(None, "OpenUltron") is link
+    assert dc._find(None, "OpenAria") is link
 
 
 def test_mentions_of_the_users_browser_read_their_page_first():
-    from ultron.server.ultron_brain import _OWN_PAGE
+    from aria.server.aria_brain import _OWN_PAGE
 
     for said in (
         "Can you see my edge browser where I have open github.com?",
@@ -45,7 +45,7 @@ def test_mentions_of_the_users_browser_read_their_page_first():
 
 @pytest.mark.skipif(sys.platform != "win32", reason="desktop control is Windows-only")
 def test_follow_ups_stay_on_the_users_page_and_own_browser_needs_asking(monkeypatch):
-    from ultron.server import ultron_brain as b
+    from aria.server import aria_brain as b
 
     monkeypatch.setattr(b, "desktop_control_enabled", lambda: True)
     monkeypatch.setattr(b, "_run_tool", lambda conv, name, args, said: f"{name} {args}")
@@ -60,7 +60,7 @@ def test_follow_ups_stay_on_the_users_page_and_own_browser_needs_asking(monkeypa
 
 
 def test_named_pages_count_as_the_users_page():
-    from ultron.server.ultron_brain import _OWN_PAGE
+    from aria.server.aria_brain import _OWN_PAGE
 
     assert _OWN_PAGE.search(
         "Can you open the first discussion now from the discussion page?"
@@ -70,7 +70,7 @@ def test_named_pages_count_as_the_users_page():
 def test_brain_falls_back_to_the_combo_when_its_model_fails(monkeypatch):
     import contextlib
 
-    from ultron.server import ultron_brain as b
+    from aria.server import aria_brain as b
 
     asked = []
 
@@ -97,7 +97,7 @@ def test_brain_falls_back_to_the_combo_when_its_model_fails(monkeypatch):
 
 
 def test_claimed_actions_without_a_tool_are_caught():
-    from ultron.server import ultron_brain as b
+    from aria.server import aria_brain as b
 
     for said in [
         "Unmuted the reel.",
@@ -111,7 +111,7 @@ def test_claimed_actions_without_a_tool_are_caught():
 
 
 def test_pause_and_resume_a_reel_use_the_media_key_and_bare_calls_run():
-    from ultron.server import ultron_brain as b
+    from aria.server import aria_brain as b
 
     def routed(said):
         for p, f in b._INSTANT:

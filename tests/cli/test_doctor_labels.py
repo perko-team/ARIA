@@ -1,4 +1,4 @@
-"""Tests for ``ultron doctor`` optional dependency labels."""
+"""Tests for ``aria doctor`` optional dependency labels."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from unittest import mock
 
 from click.testing import CliRunner
 
-from ultron.cli import cli
+from aria.cli import cli
 
 _real_import = builtins.__import__
 

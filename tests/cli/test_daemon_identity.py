@@ -10,7 +10,7 @@ from unittest.mock import Mock
 import pytest
 from click.testing import CliRunner
 
-from ultron.cli import daemon_cmd
+from aria.cli import daemon_cmd
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def linux_process(tmp_path, monkeypatch):
     process = {
         "boot_id": "70ec59ac-d41e-48ea-81a4-673a7d1f996b",
         "starts": {4321: 10000, 9876: 20000},
-        "argv": ["/usr/bin/python3", "-m", "ultron.cli", "serve"],
+        "argv": ["/usr/bin/python3", "-m", "aria.cli", "serve"],
         "readable": True,
     }
     read_text = Path.read_text
@@ -104,16 +104,16 @@ def test_reboot_rejects_even_an_identical_pid_and_start_tick(linux_process):
 @pytest.mark.parametrize(
     "argv",
     [
-        ["/venv/bin/ultron", "serve"],
-        ["/venv/bin/ultron", "--quiet", "serve"],
-        ["/venv/bin/ultron", "--verbose", "--pick-model", "--", "serve"],
-        ["/venv/bin/python3", "/venv/bin/ultron", "--quiet", "serve"],
-        ["/venv/bin/python3", "-u", "/venv/bin/ultron", "serve"],
-        ["/venv/bin/python3", "-uO", "-Wignore", "-Xdev", "/venv/bin/ultron", "serve"],
-        ["/venv/bin/python3", "--", "/venv/bin/ultron", "serve"],
-        ["/venv/bin/python3", "-u", "-m", "ultron.cli", "serve"],
-        ["/venv/bin/python3", "-multron.cli", "serve"],
-        ["/venv/bin/python3", "-W", "", "-m", "ultron.cli", "serve"],
+        ["/venv/bin/aria", "serve"],
+        ["/venv/bin/aria", "--quiet", "serve"],
+        ["/venv/bin/aria", "--verbose", "--pick-model", "--", "serve"],
+        ["/venv/bin/python3", "/venv/bin/aria", "--quiet", "serve"],
+        ["/venv/bin/python3", "-u", "/venv/bin/aria", "serve"],
+        ["/venv/bin/python3", "-uO", "-Wignore", "-Xdev", "/venv/bin/aria", "serve"],
+        ["/venv/bin/python3", "--", "/venv/bin/aria", "serve"],
+        ["/venv/bin/python3", "-u", "-m", "aria.cli", "serve"],
+        ["/venv/bin/python3", "-maria.cli", "serve"],
+        ["/venv/bin/python3", "-W", "", "-m", "aria.cli", "serve"],
         [
             "/venv/bin/python3",
             "-W",
@@ -121,7 +121,7 @@ def test_reboot_rejects_even_an_identical_pid_and_start_tick(linux_process):
             "-X",
             "dev",
             "-m",
-            "ultron.cli",
+            "aria.cli",
             "serve",
         ],
     ],
@@ -141,24 +141,24 @@ def test_live_legacy_daemon_is_migrated_without_wall_clock(linux_process, argv):
     "argv",
     [
         ["/usr/bin/python3", "-c", "import time; time.sleep(30)"],
-        ["/usr/bin/python3", "/tmp/worker.py", "-m", "ultron.cli", "serve"],
-        ["/usr/bin/python3", "-u", "/tmp/worker.py", "-m", "ultron.cli", "serve"],
-        ["/usr/bin/python3", "-c", "pass", "-m", "ultron.cli", "serve"],
-        ["/usr/bin/python3", "--", "-m", "ultron.cli", "serve"],
-        ["/usr/bin/python3", "-W", "-m", "ultron.cli", "serve"],
+        ["/usr/bin/python3", "/tmp/worker.py", "-m", "aria.cli", "serve"],
+        ["/usr/bin/python3", "-u", "/tmp/worker.py", "-m", "aria.cli", "serve"],
+        ["/usr/bin/python3", "-c", "pass", "-m", "aria.cli", "serve"],
+        ["/usr/bin/python3", "--", "-m", "aria.cli", "serve"],
+        ["/usr/bin/python3", "-W", "-m", "aria.cli", "serve"],
         [
             "/usr/bin/python3",
             "-W",
             "",
             "/tmp/worker.py",
             "-m",
-            "ultron.cli",
+            "aria.cli",
             "serve",
         ],
-        ["/usr/bin/not-python", "-m", "ultron.cli", "serve"],
-        ["/venv/bin/ultron", "ask", "serve"],
-        ["/venv/bin/ultron", "--help", "serve"],
-        ["/usr/bin/python3", "-m", "other", "-m", "ultron.cli", "serve"],
+        ["/usr/bin/not-python", "-m", "aria.cli", "serve"],
+        ["/venv/bin/aria", "ask", "serve"],
+        ["/venv/bin/aria", "--help", "serve"],
+        ["/usr/bin/python3", "-m", "other", "-m", "aria.cli", "serve"],
     ],
 )
 def test_legacy_unrelated_process_is_not_adopted_or_signaled(

@@ -152,7 +152,7 @@ How it works:
 4. Calls `_emit_turn_end()` and returns an `AgentResult` with `turns=1`
 
 ```python
-from ultron.agents.simple import SimpleAgent
+from aria.agents.simple import SimpleAgent
 
 agent = SimpleAgent(engine, model="qwen3:8b", bus=bus)
 result = agent.run("What is the capital of France?")
@@ -194,9 +194,9 @@ How it works:
 4. If `max_turns` is exceeded, returns the last content or a warning message
 
 ```python
-from ultron.agents.orchestrator import OrchestratorAgent
-from ultron.tools.calculator import CalculatorTool
-from ultron.tools.think import ThinkTool
+from aria.agents.orchestrator import OrchestratorAgent
+from aria.tools.calculator import CalculatorTool
+from aria.tools.think import ThinkTool
 
 agent = OrchestratorAgent(
     engine,
@@ -240,10 +240,10 @@ How it works:
 5. Loops until a final answer is produced or `max_turns` is exceeded
 
 !!! note "Backward compatibility"
-    The old `from ultron.agents.react import ReActAgent` import path still works via a backward-compat shim. The registry alias `"react"` also maps to `NativeReActAgent`.
+    The old `from aria.agents.react import ReActAgent` import path still works via a backward-compat shim. The registry alias `"react"` also maps to `NativeReActAgent`.
 
 ```python
-from ultron.agents.native_react import NativeReActAgent
+from aria.agents.native_react import NativeReActAgent
 
 agent = NativeReActAgent(
     engine,
@@ -272,7 +272,7 @@ How it works:
 4. Handles context window overflow with automatic truncation
 
 ```python
-from ultron.agents.native_openhands import NativeOpenHandsAgent
+from aria.agents.native_openhands import NativeOpenHandsAgent
 
 agent = NativeOpenHandsAgent(
     engine,
@@ -324,7 +324,7 @@ The agent supports configurable sub-model parameters for recursive calls:
 | `system_prompt` | `RLM_SYSTEM_PROMPT` | Override the system prompt |
 
 ```python
-from ultron.agents.rlm import RLMAgent
+from aria.agents.rlm import RLMAgent
 
 agent = RLMAgent(
     engine,
@@ -353,7 +353,7 @@ How it works:
 4. Extracts the final message content from the conversation
 
 ```python
-from ultron.agents.openhands import OpenHandsAgent
+from aria.agents.openhands import OpenHandsAgent
 
 agent = OpenHandsAgent(
     engine,
@@ -368,7 +368,7 @@ result = agent.run("Fix the failing test in test_utils.py")
 
 **Registry key:** `claude_code`
 
-Wraps the `@anthropic-ai/claude-agent-sdk` package via a bundled Node.js subprocess bridge. Unlike every other agent, inference is handled entirely by the Claude Agent SDK -- the Ultron inference engine is not used. This makes `ClaudeCodeAgent` a true external agent, similar in spirit to `OpenHandsAgent` but implemented via subprocess rather than an importable Python SDK.
+Wraps the `@anthropic-ai/claude-agent-sdk` package via a bundled Node.js subprocess bridge. Unlike every other agent, inference is handled entirely by the Claude Agent SDK -- the Aria inference engine is not used. This makes `ClaudeCodeAgent` a true external agent, similar in spirit to `OpenHandsAgent` but implemented via subprocess rather than an importable Python SDK.
 
 ```mermaid
 graph LR
@@ -394,7 +394,7 @@ How it works:
     `ClaudeCodeAgent` raises `RuntimeError` at `run()` time if `node` or npm is not found on `PATH`. An `ANTHROPIC_API_KEY` environment variable is required for the Claude Agent SDK to authenticate.
 
 ```python
-from ultron.agents.claude_code import ClaudeCodeAgent
+from aria.agents.claude_code import ClaudeCodeAgent
 
 agent = ClaudeCodeAgent(
     engine=None,   # not used
@@ -436,7 +436,7 @@ graph LR
 2. **Allowed roots:** If `roots` are configured in the allowlist, the resolved path must be under one of them. An empty `roots` list allows any non-blocked path.
 
 ```python
-from ultron.sandbox import ContainerRunner, SandboxedAgent
+from aria.sandbox import ContainerRunner, SandboxedAgent
 
 runner = ContainerRunner(
     image="openjarvis-sandbox:latest",
@@ -540,8 +540,8 @@ These events are consumed by the `TelemetryStore` (for metrics) and `TraceCollec
 Agents are registered via the `@AgentRegistry.register("name")` decorator:
 
 ```python
-from ultron.core.registry import AgentRegistry
-from ultron.agents._stubs import BaseAgent
+from aria.core.registry import AgentRegistry
+from aria.agents._stubs import BaseAgent
 
 @AgentRegistry.register("my-agent")
 class MyAgent(BaseAgent):
@@ -554,7 +554,7 @@ class MyAgent(BaseAgent):
 To list all registered agents:
 
 ```python
-from ultron.core.registry import AgentRegistry
+from aria.core.registry import AgentRegistry
 
 print(AgentRegistry.keys())
 # ("simple", "orchestrator", "native_react", "react", "native_openhands", "rlm", "openhands")

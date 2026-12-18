@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import {
-  Home, MessageCircle, ListChecks, Mail, Settings2, ChevronDown, Bot, Database,
-  BarChart3, ScrollText, AudioLines, MessagesSquare,
-} from 'lucide-react';
+import { Home, MessageCircle, ListChecks, Mail, Settings2 } from 'lucide-react';
 import { ApprovalBell } from '../ApprovalBell';
 import { checkHealth } from '../../lib/api';
 import { useAssistant, useOrbState } from '../../lib/aria-assistant';
@@ -19,14 +16,6 @@ const MAIN = [
   { path: '/settings', icon: Settings2, key: 'settings' },
 ] as const;
 
-const ADVANCED = [
-  { path: '/chat', icon: MessagesSquare, key: 'modelChat' },
-  { path: '/ultron', icon: AudioLines, key: 'voiceHud' },
-  { path: '/agents', icon: Bot, key: 'agents' },
-  { path: '/data-sources', icon: Database, key: 'dataSources' },
-  { path: '/dashboard', icon: BarChart3, key: 'dashboard' },
-  { path: '/logs', icon: ScrollText, key: 'logs' },
-] as const;
 
 export function AriaShell() {
   const t = useT();
@@ -35,7 +24,6 @@ export function AriaShell() {
   const { pathname } = useLocation();
   const orb = useOrbState();
   const [online, setOnline] = useState<boolean | null>(null);
-  const [advOpen, setAdvOpen] = useState(() => ADVANCED.some((a) => a.path === pathname));
 
   useEffect(() => {
     const check = () => checkHealth().then(setOnline);
@@ -90,36 +78,6 @@ export function AriaShell() {
             </button>
           ))}
         </nav>
-
-        <div className="mt-6 px-1">
-          <button
-            className="aria-eyebrow flex w-full items-center justify-between px-3 py-2 cursor-pointer hover:text-[var(--color-text-secondary)]"
-            onClick={() => setAdvOpen((v) => !v)}
-            aria-expanded={advOpen}
-          >
-            {t('advanced')}
-            <ChevronDown size={13} className="transition-transform" style={{ transform: advOpen ? 'rotate(180deg)' : undefined }} />
-          </button>
-          <div
-            className="grid transition-all duration-300"
-            style={{ gridTemplateRows: advOpen ? '1fr' : '0fr', opacity: advOpen ? 1 : 0 }}
-          >
-            <div className="flex flex-col gap-0.5 overflow-hidden">
-              {ADVANCED.map(({ path, icon: Icon, key }) => (
-                <button
-                  key={path}
-                  className="aria-nav-item !h-9 !text-[13px]"
-                  data-active={isActive(path)}
-                  onClick={() => navigate(path)}
-                  tabIndex={advOpen ? 0 : -1}
-                >
-                  <Icon size={15} strokeWidth={1.6} />
-                  <span>{t(key)}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
 
         <div className="mt-auto px-2">
           <div className="aria-hairline mb-4" />

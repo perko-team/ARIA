@@ -1,9 +1,9 @@
-"""Tests for ultron.optimize.store module."""
+"""Tests for aria.optimize.store module."""
 
 from __future__ import annotations
 
-from ultron.learning.optimize.store import OptimizationStore
-from ultron.learning.optimize.types import (
+from aria.learning.optimize.store import OptimizationStore
+from aria.learning.optimize.types import (
     OptimizationRun,
     SampleScore,
     SearchDimension,

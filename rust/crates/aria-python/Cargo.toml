@@ -1,0 +1,32 @@
+[package]
+name = "openjarvis-python"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "openjarvis_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+openjarvis-core = { path = "../aria-core" }
+openjarvis-engine = { path = "../aria-engine" }
+openjarvis-security = { path = "../aria-security" }
+openjarvis-tools = { path = "../aria-tools" }
+openjarvis-agents = { path = "../aria-agents" }
+openjarvis-traces = { path = "../aria-traces" }
+openjarvis-telemetry = { path = "../aria-telemetry" }
+openjarvis-learning = { path = "../aria-learning" }
+openjarvis-mcp = { path = "../aria-mcp" }
+openjarvis-sessions = { path = "../aria-sessions" }
+openjarvis-workflow = { path = "../aria-workflow" }
+openjarvis-skills = { path = "../aria-skills" }
+openjarvis-recipes = { path = "../aria-recipes" }
+openjarvis-templates = { path = "../aria-templates" }
+openjarvis-a2a = { path = "../aria-a2a" }
+openjarvis-scheduler = { path = "../aria-scheduler" }
+pyo3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+once_cell = { workspace = true }
+parking_lot = { workspace = true }

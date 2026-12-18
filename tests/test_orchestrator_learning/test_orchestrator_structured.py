@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from ultron.agents.orchestrator import OrchestratorAgent
-from ultron.core.types import ToolResult
-from ultron.engine._stubs import InferenceEngine
-from ultron.tools._stubs import BaseTool, ToolSpec
+from aria.agents.orchestrator import OrchestratorAgent
+from aria.core.types import ToolResult
+from aria.engine._stubs import InferenceEngine
+from aria.tools._stubs import BaseTool, ToolSpec
 
 # -- Mocks -------------------------------------------------------------------
 

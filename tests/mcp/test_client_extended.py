@@ -6,9 +6,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ultron.mcp.client import MCPClient
-from ultron.mcp.protocol import MCPRequest, MCPResponse
-from ultron.tools._stubs import ToolSpec
+from aria.mcp.client import MCPClient
+from aria.mcp.protocol import MCPRequest, MCPResponse
+from aria.tools._stubs import ToolSpec
 
 
 @pytest.fixture

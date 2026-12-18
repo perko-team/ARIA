@@ -3,7 +3,7 @@
 import sys
 import types
 
-from ultron.server import pilot_mode as p
+from aria.server import pilot_mode as p
 
 
 def test_parse_commands():
@@ -33,7 +33,7 @@ def _setup(monkeypatch, rounds, results=None):
     calls = []
     replies = iter(rounds)
     fake_dc = types.SimpleNamespace(GLIDE=False)
-    monkeypatch.setitem(sys.modules, "ultron.server.desktop_control", fake_dc)
+    monkeypatch.setitem(sys.modules, "aria.server.desktop_control", fake_dc)
     monkeypatch.setattr(p, "_Stop", _NoStop)
     monkeypatch.setattr(p, "_stream", lambda msgs: iter([next(replies)]))
 
@@ -66,16 +66,16 @@ def test_runs_each_line_and_looks_again_after_open(monkeypatch):
 
 
 def test_a_risky_click_waits_for_yes(monkeypatch):
-    from ultron.server import ultron_brain
+    from aria.server import aria_brain
 
-    ultron_brain._DRAFTS["t"] = {"kind": "pc", "say": "Say yes to click Delete."}
+    aria_brain._DRAFTS["t"] = {"kind": "pc", "say": "Say yes to click Delete."}
     calls, run_tool = _setup(
         monkeypatch,
         ["click #4\n"],
         {"desktop_click": "Prepared but NOT done yet; the user must confirm."},
     )
     assert list(p.run("t", "delete it", run_tool)) == ["Say yes to click Delete."]
-    ultron_brain._DRAFTS.clear()
+    aria_brain._DRAFTS.clear()
 
 
 def test_websites_open_in_the_browser(monkeypatch):
@@ -132,7 +132,7 @@ def test_the_model_sees_names_not_numbers():
 
 
 def test_open_reuses_an_open_app_and_tab(monkeypatch):
-    from ultron.server import pc_control
+    from aria.server import pc_control
 
     focused = []
     monkeypatch.setattr(
@@ -140,7 +140,7 @@ def test_open_reuses_an_open_app_and_tab(monkeypatch):
     )
     monkeypatch.setitem(
         sys.modules,
-        "ultron.server.desktop_control",
+        "aria.server.desktop_control",
         types.SimpleNamespace(focus=focused.append),
     )
     out = pc_control.run("open_app", {"name": "Calculator"}, "open calculator")
@@ -183,7 +183,7 @@ def test_no_command_is_never_reported_as_done(monkeypatch):
 
 
 def test_open_app_understands_edge_browser(monkeypatch):
-    from ultron.server import pc_control
+    from aria.server import pc_control
 
     asked = []
     monkeypatch.setattr(pc_control, "_running", lambda app: asked.append(app))

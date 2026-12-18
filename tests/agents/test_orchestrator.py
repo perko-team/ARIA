@@ -8,11 +8,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ultron.agents._stubs import AgentContext
-from ultron.agents.orchestrator import OrchestratorAgent
-from ultron.core.events import EventBus, EventType
-from ultron.core.types import Conversation, Message, Role, ToolResult
-from ultron.tools._stubs import BaseTool, ToolSpec
+from aria.agents._stubs import AgentContext
+from aria.agents.orchestrator import OrchestratorAgent
+from aria.core.events import EventBus, EventType
+from aria.core.types import Conversation, Message, Role, ToolResult
+from aria.tools._stubs import BaseTool, ToolSpec
 
 # ---------------------------------------------------------------------------
 # Helpers

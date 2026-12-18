@@ -17,7 +17,7 @@ Need uv   "Install it: powershell -c `"irm https://astral.sh/uv/install.ps1 | ie
 Need npm  "Install Node.js 22+ from https://nodejs.org then open a new PowerShell."
 
 Write-Host "1/4 Python packages (voice, desktop app)..." -ForegroundColor Cyan
-uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser
+uv sync --extra desktop --extra voice --extra aria-desktop --extra browser
 
 Write-Host "2/4 Building the ARIA interface..." -ForegroundColor Cyan
 Push-Location frontend

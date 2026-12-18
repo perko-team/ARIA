@@ -7,12 +7,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ultron.agents._stubs import AgentContext
-from ultron.agents.native_react import NativeReActAgent
-from ultron.core.events import EventBus, EventType
-from ultron.core.registry import AgentRegistry
-from ultron.core.types import Conversation, Message, Role, ToolResult
-from ultron.tools._stubs import BaseTool, ToolSpec
+from aria.agents._stubs import AgentContext
+from aria.agents.native_react import NativeReActAgent
+from aria.core.events import EventBus, EventType
+from aria.core.registry import AgentRegistry
+from aria.core.types import Conversation, Message, Role, ToolResult
+from aria.tools._stubs import BaseTool, ToolSpec
 
 # ---------------------------------------------------------------------------
 # Helpers

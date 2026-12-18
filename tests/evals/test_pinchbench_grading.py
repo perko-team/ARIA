@@ -1,7 +1,7 @@
 """Tests for PinchBench grading functions."""
 
-from ultron.evals.core.types import EvalRecord
-from ultron.evals.scorers.pinchbench import (
+from aria.evals.core.types import EvalRecord
+from aria.evals.scorers.pinchbench import (
     _grade_automated,
     _parse_judge_response,
     _summarize_transcript,

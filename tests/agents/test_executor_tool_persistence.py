@@ -6,11 +6,11 @@ import json
 
 import pytest
 
-from ultron.agents._stubs import AgentResult
-from ultron.agents.executor import AgentExecutor, _tool_calls_for_storage
-from ultron.agents.manager import AgentManager
-from ultron.core.events import EventBus
-from ultron.core.types import ToolResult
+from aria.agents._stubs import AgentResult
+from aria.agents.executor import AgentExecutor, _tool_calls_for_storage
+from aria.agents.manager import AgentManager
+from aria.core.events import EventBus
+from aria.core.types import ToolResult
 
 
 def test_tool_results_are_serialized_for_managed_messages() -> None:

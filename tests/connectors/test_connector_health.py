@@ -10,20 +10,20 @@ import pytest
 
 # All connectors that should be testable without credentials
 _LOCAL_CONNECTORS = [
-    ("apple_notes", "ultron.connectors.apple_notes", "AppleNotesConnector"),
-    ("imessage", "ultron.connectors.imessage", "IMessageConnector"),
+    ("apple_notes", "aria.connectors.apple_notes", "AppleNotesConnector"),
+    ("imessage", "aria.connectors.imessage", "IMessageConnector"),
 ]
 
 _TOKEN_CONNECTORS = [
-    ("gmail_imap", "ultron.connectors.gmail_imap", "GmailIMAPConnector"),
-    ("outlook", "ultron.connectors.outlook", "OutlookConnector"),
-    ("slack", "ultron.connectors.slack_connector", "SlackConnector"),
-    ("notion", "ultron.connectors.notion", "NotionConnector"),
-    ("granola", "ultron.connectors.granola", "GranolaConnector"),
-    ("gdrive", "ultron.connectors.gdrive", "GDriveConnector"),
-    ("gcalendar", "ultron.connectors.gcalendar", "GCalendarConnector"),
-    ("gcontacts", "ultron.connectors.gcontacts", "GContactsConnector"),
-    ("dropbox", "ultron.connectors.dropbox", "DropboxConnector"),
+    ("gmail_imap", "aria.connectors.gmail_imap", "GmailIMAPConnector"),
+    ("outlook", "aria.connectors.outlook", "OutlookConnector"),
+    ("slack", "aria.connectors.slack_connector", "SlackConnector"),
+    ("notion", "aria.connectors.notion", "NotionConnector"),
+    ("granola", "aria.connectors.granola", "GranolaConnector"),
+    ("gdrive", "aria.connectors.gdrive", "GDriveConnector"),
+    ("gcalendar", "aria.connectors.gcalendar", "GCalendarConnector"),
+    ("gcontacts", "aria.connectors.gcontacts", "GContactsConnector"),
+    ("dropbox", "aria.connectors.dropbox", "DropboxConnector"),
 ]
 
 _ALL_CONNECTORS = _LOCAL_CONNECTORS + _TOKEN_CONNECTORS
@@ -124,8 +124,8 @@ def test_knowledge_store_has_data() -> None:
 
     Skips if the DB is missing or has no indexed rows (fresh install / empty store).
     """
-    from ultron.connectors.store import KnowledgeStore
-    from ultron.core.config import DEFAULT_CONFIG_DIR
+    from aria.connectors.store import KnowledgeStore
+    from aria.core.config import DEFAULT_CONFIG_DIR
 
     db_path = DEFAULT_CONFIG_DIR / "knowledge.db"
     if not db_path.exists():
@@ -152,8 +152,8 @@ def test_knowledge_store_sources_have_chunks() -> None:
 
     Skips if the DB is missing or empty (same as test_knowledge_store_has_data).
     """
-    from ultron.connectors.store import KnowledgeStore
-    from ultron.core.config import DEFAULT_CONFIG_DIR
+    from aria.connectors.store import KnowledgeStore
+    from aria.core.config import DEFAULT_CONFIG_DIR
 
     db_path = DEFAULT_CONFIG_DIR / "knowledge.db"
     if not db_path.exists():

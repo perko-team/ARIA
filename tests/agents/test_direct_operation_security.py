@@ -6,13 +6,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ultron.agents.claude_code import ClaudeCodeAgent
-from ultron.agents.hybrid.baseline_cloud import BaselineCloudAgent
-from ultron.agents.hybrid.mini_swe_agent import MiniSWEAgent
-from ultron.agents.opencode import OpenCodeAgent
-from ultron.agents.openhands import OpenHandsAgent
-from ultron.core.events import EventBus, EventType
-from ultron.security.capabilities import CapabilityPolicy
+from aria.agents.claude_code import ClaudeCodeAgent
+from aria.agents.hybrid.baseline_cloud import BaselineCloudAgent
+from aria.agents.hybrid.mini_swe_agent import MiniSWEAgent
+from aria.agents.opencode import OpenCodeAgent
+from aria.agents.openhands import OpenHandsAgent
+from aria.core.events import EventBus, EventType
+from aria.security.capabilities import CapabilityPolicy
 
 
 class _RecordingLimiter:

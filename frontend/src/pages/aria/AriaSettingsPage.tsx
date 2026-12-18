@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
-import { useNavigate } from 'react-router';
-import { Cpu, Keyboard, Mic2, Play, Plug, Square, User } from 'lucide-react';
-import { SettingsPage } from '../SettingsPage';
+import { Check, Cpu, Keyboard, Mail, Mic2, Play, Square, User } from 'lucide-react';
 import { ENGLISH_VOICES, interrupt, speak, useSpeaking, useVoicePrefs, type SpeechLang, type UiLang } from '../../lib/aria-voice';
 import { useT } from '../../lib/aria-i18n';
 
@@ -10,45 +8,19 @@ type Tab = 'personal' | 'models';
 
 export function AriaSettingsPage() {
   const t = useT();
-  const [tab, setTab] = useState<Tab>('personal');
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="mx-auto w-full max-w-[980px] px-10 pt-10">
         <div className="aria-eyebrow aria-rise">ARIA</div>
         <h1 className="aria-title aria-rise mt-2 text-[38px]">{t('settings')}</h1>
-        <div className="aria-rise aria-rise-1 mt-6 flex gap-1 border-b border-[var(--color-border-subtle)]">
-          {(
-            [
-              ['personal', t('personal') + ' · ' + t('voice')],
-              ['models', t('models') + ' · ' + t('integrations')],
-            ] as [Tab, string][]
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setTab(k)}
-              className="relative cursor-pointer px-4 pb-3 text-[13.5px] transition-colors"
-              style={{ color: tab === k ? 'var(--color-text)' : 'var(--color-text-tertiary)' }}
-            >
-              {label}
-              {tab === k && <span className="absolute inset-x-3 -bottom-px h-px bg-[var(--aria-ice)] shadow-[0_0_10px_var(--aria-ice)]" />}
-            </button>
-          ))}
-        </div>
       </div>
-      {tab === 'personal' ? (
-        <PersonalSettings />
-      ) : (
-        <div className="aria-settings-legacy flex min-h-0 flex-1 flex-col">
-          <SettingsPage />
-        </div>
-      )}
+      <PersonalSettings />
     </div>
   );
 }
 
 function PersonalSettings() {
   const t = useT();
-  const navigate = useNavigate();
   const p = useVoicePrefs();
   const speaking = useSpeaking((s) => s.speaking);
 
@@ -124,34 +96,7 @@ function PersonalSettings() {
 
         <DesktopSettings />
 
-        <Card icon={Cpu} title={t('models')}>
-          <p className="text-[13.5px] leading-relaxed text-[var(--color-text-secondary)]">
-            ARIA's brain runs through OmniRoute with NVIDIA Nemotron, OpenRouter or a local Ollama model as fallback.
-            Choose the inference source and add keys in the models tab above.
-          </p>
-        </Card>
-
-        <Card icon={Plug} title={t('integrations')}>
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              ['Gmail', 'GMAIL_ADDRESS + GMAIL_APP_PASSWORD in cloud-keys.env'],
-              ['Data sources', 'Documents, notes and accounts ARIA can search'],
-              ['Agents', 'Scheduled background assistants'],
-              ['Voice HUD', 'Full-screen wake-word voice mode'],
-            ].map(([name, desc]) => (
-              <button
-                key={name}
-                className="aria-glass-soft aria-card-hover cursor-pointer p-4 text-start"
-                onClick={() =>
-                  navigate(name === 'Data sources' ? '/data-sources' : name === 'Agents' ? '/agents' : name === 'Voice HUD' ? '/ultron' : '/emails')
-                }
-              >
-                <div className="text-[14px]">{name}</div>
-                <div className="mt-1 text-[12px] text-[var(--color-text-tertiary)]">{desc}</div>
-              </button>
-            ))}
-          </div>
-        </Card>
+        <ModelsKeys />
       </div>
     </div>
   );
@@ -194,6 +139,85 @@ function DesktopSettings() {
         <Toggle on={prefs.always_show} onChange={(v) => void save({ always_show: v })} />
       </Row>
     </Card>
+  );
+}
+
+type KeyStatus = { provider: string; providers: string[]; keys: Record<string, boolean> };
+
+const PROVIDERS: Record<string, { label: string; key?: string; hint: string }> = {
+  nvidia: { label: 'NVIDIA Nemotron', key: 'NVIDIA_API_KEY', hint: 'Free key at build.nvidia.com (nvapi-…)' },
+  openrouter: { label: 'OpenRouter', key: 'OPENROUTER_API_KEY', hint: 'openrouter.ai › Keys (sk-or-…)' },
+  gemini: { label: 'Google Gemini', key: 'GEMINI_API_KEY', hint: 'aistudio.google.com/apikey' },
+  openai: { label: 'OpenAI', key: 'OPENAI_API_KEY', hint: 'platform.openai.com (sk-…)' },
+  claude: { label: 'Anthropic Claude', key: 'ANTHROPIC_API_KEY', hint: 'console.anthropic.com (sk-ant-…)' },
+  omniroute: { label: 'OmniRoute (local router)', hint: 'Runs on 127.0.0.1:20128 with your own combo' },
+};
+
+function ModelsKeys() {
+  const he = useVoicePrefs((s) => s.uiLanguage) === 'he';
+  const [st, setSt] = useState<KeyStatus | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState<string | null>(null);
+  const load = () =>
+    apiFetch('/v1/aria/keys').then((r) => (r.ok ? r.json() : null)).then(setSt).catch(() => setSt(null));
+  useEffect(() => {
+    void load();
+  }, []);
+  const save = async (values: Record<string, string>) => {
+    const r = await apiFetch('/v1/aria/keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ values }),
+    }).catch(() => null);
+    if (r?.ok) {
+      setSt(await r.json());
+      setDrafts({});
+      setSaved(Object.keys(values)[0]);
+      setTimeout(() => setSaved(null), 1800);
+    }
+  };
+  if (!st) return null;
+  const p = PROVIDERS[st.provider] ?? PROVIDERS.omniroute;
+  const keyRow = (name: string, label: string, hint: string, secret = true) => (
+    <Row key={name} label={label} hint={hint}>
+      <div className="flex items-center gap-2">
+        <input
+          className="aria-input !w-[280px]"
+          type={secret ? 'password' : 'text'}
+          placeholder={st.keys[name] ? (he ? 'שמור • הקלד כדי להחליף' : 'Saved • type to replace') : ''}
+          value={drafts[name] ?? ''}
+          onChange={(e) => setDrafts({ ...drafts, [name]: e.target.value })}
+          onKeyDown={(e) => e.key === 'Enter' && drafts[name]?.trim() && void save({ [name]: drafts[name].trim() })}
+        />
+        <button
+          className="aria-btn !h-[42px]"
+          disabled={!drafts[name]?.trim()}
+          onClick={() => void save({ [name]: drafts[name].trim() })}
+        >
+          {saved === name ? <Check size={14} /> : he ? 'שמור' : 'Save'}
+        </button>
+      </div>
+    </Row>
+  );
+  return (
+    <>
+      <Card icon={Cpu} title={he ? 'המוח של ARIA' : "ARIA's brain"}>
+        <Row label={he ? 'ספק AI' : 'AI provider'} hint={he ? 'נשמר בקובץ המפתחות שלך, על המחשב בלבד' : 'Saved in your local keys file only'}>
+          <select className="aria-input !w-[280px]" value={st.provider} onChange={(e) => void save({ ARIA_PROVIDER: e.target.value })}>
+            {st.providers.map((k) => (
+              <option key={k} value={k}>{PROVIDERS[k]?.label ?? k}</option>
+            ))}
+          </select>
+        </Row>
+        {p.key ? keyRow(p.key, he ? 'מפתח API' : 'API key', p.hint) : (
+          <Row label="OmniRoute" hint={p.hint}><span /></Row>
+        )}
+      </Card>
+      <Card icon={Mail} title="Gmail">
+        {keyRow('GMAIL_ADDRESS', he ? 'כתובת Gmail' : 'Gmail address', 'you@gmail.com', false)}
+        {keyRow('GMAIL_APP_PASSWORD', he ? 'סיסמת אפליקציה' : 'App password', he ? 'myaccount.google.com › אבטחה › סיסמאות לאפליקציות' : 'myaccount.google.com › Security › App passwords')}
+      </Card>
+    </>
   );
 }
 

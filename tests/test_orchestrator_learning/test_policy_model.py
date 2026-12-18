@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from ultron.learning.intelligence.orchestrator.policy_model import (
+from aria.learning.intelligence.orchestrator.policy_model import (
     OrchestratorPolicyModel,
 )
-from ultron.learning.intelligence.orchestrator.types import (
+from aria.learning.intelligence.orchestrator.types import (
     EpisodeState,
     OrchestratorAction,
     OrchestratorObservation,

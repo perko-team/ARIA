@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from ultron.scheduler.scheduler import ScheduledTask
-from ultron.scheduler.tools import (
+from aria.scheduler.scheduler import ScheduledTask
+from aria.scheduler.tools import (
     CancelScheduledTaskTool,
     ListScheduledTasksTool,
     PauseScheduledTaskTool,

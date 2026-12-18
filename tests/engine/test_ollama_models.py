@@ -8,10 +8,10 @@ import httpx
 import pytest
 import respx
 
-from ultron.core.registry import EngineRegistry
-from ultron.core.types import Message, Role
-from ultron.engine._base import EngineConnectionError
-from ultron.engine.ollama import OllamaEngine
+from aria.core.registry import EngineRegistry
+from aria.core.types import Message, Role
+from aria.engine._base import EngineConnectionError
+from aria.engine.ollama import OllamaEngine
 
 OLLAMA_HOST = "http://testhost:11434"
 NEW_MODELS = ["gpt-oss:120b", "qwen3:8b", "glm-4.7-flash", "trinity-mini"]

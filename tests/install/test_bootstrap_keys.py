@@ -1,10 +1,10 @@
-"""Tests for ultron.cli._bootstrap.detect_cloud_keys."""
+"""Tests for aria.cli._bootstrap.detect_cloud_keys."""
 
 from __future__ import annotations
 
 import pytest
 
-from ultron.cli import _bootstrap
+from aria.cli import _bootstrap
 
 ALL_KEYS = (
     "OPENROUTER_API_KEY",

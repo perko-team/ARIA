@@ -14,15 +14,15 @@ OPENJARVIS_HOME="${OPENJARVIS_HOME:-$HOME/.openjarvis}"
 # to subsequent subprocess invocations.
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 SRC_DIR="$OPENJARVIS_HOME/src"
-# The venv the runtime actually uses. ultron-wrapper.sh execs
-# "$OPENJARVIS_HOME/.venv/bin/ultron", so this — not a venv that `uv run`
+# The venv the runtime actually uses. aria-wrapper.sh execs
+# "$OPENJARVIS_HOME/.venv/bin/aria", so this — not a venv that `uv run`
 # happens to resolve from the cwd — is where the extension has to land.
 VENV_DIR="$OPENJARVIS_HOME/.venv"
 STATE_DIR="$OPENJARVIS_HOME/.state"
 LOG="$STATE_DIR/extension-build.log"
 BUILT="$STATE_DIR/extension-built"
 FAILED="$STATE_DIR/extension-failed"
-MANIFEST="$SRC_DIR/rust/crates/ultron-python/Cargo.toml"
+MANIFEST="$SRC_DIR/rust/crates/aria-python/Cargo.toml"
 
 mkdir -p "$STATE_DIR"
 

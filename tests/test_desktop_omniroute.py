@@ -1,10 +1,10 @@
-"""The desktop launcher starts OmniRoute only when Ultron is configured to use it."""
+"""The desktop launcher starts OmniRoute only when Aria is configured to use it."""
 
 from __future__ import annotations
 
 import pytest
 
-ultron_desktop = pytest.importorskip("ultron.ultron_desktop")
+aria_desktop = pytest.importorskip("aria.aria_desktop")
 
 
 @pytest.mark.parametrize(
@@ -23,4 +23,4 @@ def test_uses_local_omniroute(monkeypatch, url, expected):
         monkeypatch.delenv("OMNIROUTE_URL", raising=False)
     else:
         monkeypatch.setenv("OMNIROUTE_URL", url)
-    assert ultron_desktop._uses_local_omniroute() is expected
+    assert aria_desktop._uses_local_omniroute() is expected

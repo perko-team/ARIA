@@ -1,4 +1,4 @@
-// ARIA secretary API: tasks, reminders, mail and the overview (src/ultron/server/aria_routes.py).
+// ARIA secretary API: tasks, reminders, mail and the overview (src/aria/server/aria_routes.py).
 import { apiFetch } from './api';
 
 export type Priority = 'low' | 'normal' | 'high';

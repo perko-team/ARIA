@@ -1,6 +1,6 @@
 /*
  * ARIA design system: deep navy and black, white type, silver and ice-blue accents.
- * Loaded after index.css so its tokens win over the old Ultron palette in dark mode
+ * Loaded after index.css so its tokens win over the old Aria palette in dark mode
  * (ARIA always runs dark; see main.tsx).
  */
 

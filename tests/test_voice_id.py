@@ -1,6 +1,6 @@
 import numpy as np
 
-from ultron import voice_id
+from aria import voice_id
 
 
 def test_features_and_pass_through_when_off(tmp_path, monkeypatch):
@@ -31,7 +31,7 @@ def test_voice_routes_and_forget_command(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from ultron.server import ultron_brain
+    from aria.server import aria_brain
 
     monkeypatch.setattr(voice_id, "PRINT", tmp_path / "owner.npy")
     monkeypatch.setattr(voice_id, "ensure_model", lambda: True)
@@ -39,9 +39,9 @@ def test_voice_routes_and_forget_command(tmp_path, monkeypatch):
         voice_id, "enroll", lambda clips: np.save(voice_id.PRINT, [1.0])
     )
     app = FastAPI()
-    app.include_router(ultron_brain.ultron_router)
+    app.include_router(aria_brain.brain_router)
     c = TestClient(app, base_url="http://127.0.0.1")
-    assert c.get("/v1/ultron/voice").json() == {
+    assert c.get("/v1/aria/voice").json() == {
         "enrolled": False,
         "lines": voice_id.LINES,
     }
@@ -54,34 +54,34 @@ def test_voice_routes_and_forget_command(tmp_path, monkeypatch):
         return buf.getvalue()
 
     short = {f"clip{i}": (f"{i}.wav", wav(0.5)) for i in range(3)}
-    assert c.post("/v1/ultron/voice", files=short).status_code == 400
+    assert c.post("/v1/aria/voice", files=short).status_code == 400
     good = {f"clip{i}": (f"{i}.wav", wav(2)) for i in range(3)}
-    assert c.post("/v1/ultron/voice", files=good).json() == {"enrolled": True}
+    assert c.post("/v1/aria/voice", files=good).json() == {"enrolled": True}
     assert (
         c.post(
-            "/v1/ultron/voice", files=good, headers={"Origin": "http://evil.com"}
+            "/v1/aria/voice", files=good, headers={"Origin": "http://evil.com"}
         ).status_code
         == 403
     )
-    assert "answer any voice" in ultron_brain._instant("t", "Ultron, forget my voice.")
+    assert "answer any voice" in aria_brain._instant("t", "Aria, forget my voice.")
     assert not voice_id.PRINT.exists()
-    assert "nothing to forget" in ultron_brain._instant("t", "forget my voice")
-    assert "voice setup" in ultron_brain._instant("t", "Ultron, learn my voice.")
+    assert "nothing to forget" in aria_brain._instant("t", "forget my voice")
+    assert "voice setup" in aria_brain._instant("t", "Aria, learn my voice.")
 
 
 def test_voice_check_takes_raw_pcm(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from ultron.server import ultron_brain
+    from aria.server import aria_brain
 
     monkeypatch.setattr(voice_id, "PRINT", tmp_path / "owner.npy")
     voice_id._owner.cache_clear()
     app = FastAPI()
-    app.include_router(ultron_brain.ultron_router)
+    app.include_router(aria_brain.brain_router)
     c = TestClient(app, base_url="http://127.0.0.1")
     pcm = np.zeros(48000 * 2, np.int16).tobytes()  # 2 s at 48 kHz
-    url = "/v1/ultron/voice/check?rate=48000"
+    url = "/v1/aria/voice/check?rate=48000"
     assert c.post(url, content=pcm).json() == {"owner": True, "score": None}
     monkeypatch.setattr(voice_id, "active", lambda: True)
     got = []
@@ -97,7 +97,7 @@ def test_voice_check_stops_reading_when_upload_exceeds_limit(monkeypatch):
     import pytest
     from fastapi import HTTPException
 
-    from ultron.server import ultron_brain
+    from aria.server import aria_brain
 
     monkeypatch.setattr(voice_id, "active", lambda: True)
 
@@ -110,7 +110,7 @@ def test_voice_check_stops_reading_when_upload_exceeds_limit(monkeypatch):
             raise AssertionError("The endpoint continued reading an oversized body")
 
     with pytest.raises(HTTPException) as exc_info:
-        asyncio.run(ultron_brain.ultron_voice_check(OversizedRequest(), rate=8000))
+        asyncio.run(aria_brain.aria_voice_check(OversizedRequest(), rate=8000))
 
     assert exc_info.value.status_code == 413
 

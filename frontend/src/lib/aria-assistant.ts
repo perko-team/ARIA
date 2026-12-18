@@ -279,7 +279,7 @@ export const useAssistant = create<AssistantStore>()(
             }
           };
           try {
-            const r = await apiFetch('/v1/ultron/reply/stream', {
+            const r = await apiFetch('/v1/aria/reply/stream', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ conversation_id: `aria-${sid}`, messages: history, events: true }),

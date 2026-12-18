@@ -1,4 +1,4 @@
-"""Tests for ultron.optimize.llm_optimizer module."""
+"""Tests for aria.optimize.llm_optimizer module."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ultron.core.types import StepType, Trace, TraceStep
-from ultron.evals.core.backend import InferenceBackend
-from ultron.evals.core.types import RunSummary
-from ultron.learning.optimize.llm_optimizer import LLMOptimizer
-from ultron.learning.optimize.types import (
+from aria.core.types import StepType, Trace, TraceStep
+from aria.evals.core.backend import InferenceBackend
+from aria.evals.core.types import RunSummary
+from aria.learning.optimize.llm_optimizer import LLMOptimizer
+from aria.learning.optimize.types import (
     SampleScore,
     SearchDimension,
     SearchSpace,

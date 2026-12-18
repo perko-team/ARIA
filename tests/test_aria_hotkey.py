@@ -1,6 +1,6 @@
 """Right Shift tap detection for ARIA's push-to-talk."""
 
-from ultron.aria_hotkey import TapDetector
+from aria.aria_hotkey import TapDetector
 
 
 def run(events):
@@ -38,10 +38,10 @@ def test_idle_polls_do_nothing():
 
 
 def test_desktop_recognises_the_aria_page(monkeypatch):
-    from ultron import ultron_desktop
+    from aria import aria_desktop
 
     class R:
         text = "<html><head><title>ARIA</title></head></html>"
 
-    monkeypatch.setattr(ultron_desktop.httpx, "get", lambda *a, **k: R())
-    assert ultron_desktop._is_hud(5173)
+    monkeypatch.setattr(aria_desktop.httpx, "get", lambda *a, **k: R())
+    assert aria_desktop._is_hud(5173)

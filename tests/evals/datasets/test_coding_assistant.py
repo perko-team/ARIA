@@ -1,6 +1,6 @@
 """Tests for the coding_assistant dataset."""
 
-from ultron.evals.datasets.coding_assistant import CodingAssistantDataset
+from aria.evals.datasets.coding_assistant import CodingAssistantDataset
 
 
 def test_dataset_loads():

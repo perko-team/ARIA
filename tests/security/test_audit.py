@@ -6,9 +6,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ultron.core.events import EventBus, EventType
-from ultron.security.audit import AuditLogger
-from ultron.security.types import (
+from aria.core.events import EventBus, EventType
+from aria.security.audit import AuditLogger
+from aria.security.types import (
     ScanFinding,
     SecurityEvent,
     SecurityEventType,

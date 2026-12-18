@@ -8,11 +8,11 @@ from typing import Iterator, Optional
 
 import pytest
 
-from ultron.connectors._stubs import BaseConnector, Document, SyncStatus
-from ultron.connectors.pipeline import IngestionPipeline
-from ultron.connectors.scheduler import SyncScheduler
-from ultron.connectors.store import KnowledgeStore
-from ultron.connectors.sync_engine import SyncEngine
+from aria.connectors._stubs import BaseConnector, Document, SyncStatus
+from aria.connectors.pipeline import IngestionPipeline
+from aria.connectors.scheduler import SyncScheduler
+from aria.connectors.store import KnowledgeStore
+from aria.connectors.sync_engine import SyncEngine
 
 # ---------------------------------------------------------------------------
 # Fixtures and helpers

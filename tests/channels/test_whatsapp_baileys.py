@@ -9,10 +9,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ultron.channels._stubs import ChannelMessage, ChannelStatus
-from ultron.channels.whatsapp_baileys import WhatsAppBaileysChannel
-from ultron.core.events import EventBus, EventType
-from ultron.core.registry import ChannelRegistry
+from aria.channels._stubs import ChannelMessage, ChannelStatus
+from aria.channels.whatsapp_baileys import WhatsAppBaileysChannel
+from aria.core.events import EventBus, EventType
+from aria.core.registry import ChannelRegistry
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +45,7 @@ class TestInit:
     def test_defaults(self):
         ch = WhatsAppBaileysChannel()
         assert ch._auth_dir == ""
-        assert ch._assistant_name == "Ultron"
+        assert ch._assistant_name == "Aria"
         assert ch._assistant_has_own_number is False
         assert ch._status == ChannelStatus.DISCONNECTED
         assert ch._process is None

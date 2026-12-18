@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from ultron.connectors.obsidian import ObsidianConnector
-from ultron.connectors.pipeline import IngestionPipeline
-from ultron.connectors.store import KnowledgeStore
-from ultron.connectors.sync_engine import SyncEngine
-from ultron.tools.knowledge_search import KnowledgeSearchTool
+from aria.connectors.obsidian import ObsidianConnector
+from aria.connectors.pipeline import IngestionPipeline
+from aria.connectors.store import KnowledgeStore
+from aria.connectors.sync_engine import SyncEngine
+from aria.tools.knowledge_search import KnowledgeSearchTool
 
 # ---------------------------------------------------------------------------
 # Fixtures

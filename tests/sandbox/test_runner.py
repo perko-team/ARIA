@@ -8,9 +8,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ultron.agents._stubs import AgentResult, BaseAgent
-from ultron.core.events import EventBus, EventType
-from ultron.sandbox.runner import (
+from aria.agents._stubs import AgentResult, BaseAgent
+from aria.core.events import EventBus, EventType
+from aria.sandbox.runner import (
     _OUTPUT_END,
     _OUTPUT_START,
     ContainerRunner,

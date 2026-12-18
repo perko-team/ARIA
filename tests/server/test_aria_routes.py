@@ -11,12 +11,12 @@ pytest.importorskip("fastapi")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from ultron.server import aria_routes, ultron_safety  # noqa: E402
+from aria.server import aria_routes, aria_safety  # noqa: E402
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(ultron_safety, "DB_PATH", tmp_path / "ultron.db")
+    monkeypatch.setattr(aria_safety, "DB_PATH", tmp_path / "aria.db")
     app = FastAPI()
     app.include_router(aria_routes.aria_router)
     return TestClient(app, base_url="http://127.0.0.1")
@@ -79,9 +79,9 @@ def test_imap_query():
 
 
 def test_brain_task_tools(tmp_path, monkeypatch):
-    from ultron.server import assistant_tools
+    from aria.server import assistant_tools
 
-    monkeypatch.setattr(ultron_safety, "DB_PATH", tmp_path / "ultron.db")
+    monkeypatch.setattr(aria_safety, "DB_PATH", tmp_path / "aria.db")
     run = assistant_tools.run
     assert "Only change" in run("add_task", {"title": "x"}, "what's the weather")
     assert run("add_task", {"title": "Pay rent", "priority": "high"}, "add a task to pay rent").startswith("Task added")
@@ -92,9 +92,9 @@ def test_brain_task_tools(tmp_path, monkeypatch):
 
 
 def test_hebrew_reminder_is_allowed(tmp_path, monkeypatch):
-    from ultron.server import assistant_tools
+    from aria.server import assistant_tools
 
-    monkeypatch.setattr(ultron_safety, "DB_PATH", tmp_path / "ultron.db")
+    monkeypatch.setattr(aria_safety, "DB_PATH", tmp_path / "aria.db")
     out = assistant_tools.run("set_reminder", {"text": "להתקשר לדנה", "in_minutes": 30}, "תזכירי לי להתקשר לדנה")
     assert out.startswith("Reminder set")
 
@@ -152,7 +152,7 @@ def test_desktop_is_aria():
     import ast
     from pathlib import Path
 
-    src = Path(aria_routes.__file__).parents[1] / "ultron_desktop.py"
+    src = Path(aria_routes.__file__).parents[1] / "aria_desktop.py"
     text = src.read_text(encoding="utf-8")
     ast.parse(text)
     assert "aria_hotkey.watch(self.talk_now" in text
@@ -168,3 +168,19 @@ def test_desktop_prefs(client, tmp_path, monkeypatch):
         "always_show": True,
     }
     assert aria_routes.read_desktop_prefs()["hotkey"] == "left"
+
+
+def test_keys_file(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(aria_routes, "keys_file", lambda: tmp_path / "cloud-keys.env")
+    for k in aria_routes.KEY_NAMES:
+        monkeypatch.delenv(k, raising=False)
+    (tmp_path / "cloud-keys.env").write_text("# mine\nNVIDIA_API_KEY=\nOTHER=1\n", encoding="utf-8")
+    r = client.post("/v1/aria/keys", json={"values": {"ARIA_PROVIDER": "nvidia", "NVIDIA_API_KEY": "nvapi-x"}})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["provider"] == "nvidia" and body["keys"]["NVIDIA_API_KEY"] is True
+    assert "nvapi-x" not in r.text  # values never come back
+    text = (tmp_path / "cloud-keys.env").read_text(encoding="utf-8")
+    assert "# mine" in text and "OTHER=1" in text and "NVIDIA_API_KEY=nvapi-x" in text
+    assert client.post("/v1/aria/keys", json={"values": {"PATH": "x"}}).status_code == 400
+    assert client.post("/v1/aria/keys", json={"values": {"ARIA_PROVIDER": "evil"}}).status_code == 400

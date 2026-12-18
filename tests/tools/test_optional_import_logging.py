@@ -13,23 +13,23 @@ import pytest
     "package_name,target,message",
     [
         (
-            "ultron.tools",
-            "ultron.tools.calculator",
+            "aria.tools",
+            "aria.tools.calculator",
             "Optional tool calculator not loaded",
         ),
         (
-            "ultron.tools.storage",
-            "ultron.tools.storage.faiss_backend",
+            "aria.tools.storage",
+            "aria.tools.storage.faiss_backend",
             "Optional storage backend faiss_backend not loaded",
         ),
         (
-            "ultron.speech",
-            "ultron.speech.faster_whisper",
+            "aria.speech",
+            "aria.speech.faster_whisper",
             "Optional STT backend faster_whisper not loaded",
         ),
         (
-            "ultron.speech",
-            "ultron.speech.cartesia_tts",
+            "aria.speech",
+            "aria.speech.cartesia_tts",
             "Optional TTS backend cartesia_tts not loaded",
         ),
     ],
@@ -67,12 +67,12 @@ def test_package_initialization_logs_optional_import_failure(
 
 
 def test_optional_loader_does_not_swallow_programming_errors(monkeypatch):
-    import ultron.tools as package
+    import aria.tools as package
 
     original_import = importlib.import_module
 
     def broken_import(name, package=None):
-        if name == "ultron.tools.calculator":
+        if name == "aria.tools.calculator":
             raise RuntimeError("programming error")
         return original_import(name, package)
 

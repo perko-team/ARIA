@@ -5,11 +5,11 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from ultron.core.types import StepType, Trace, TraceStep
-from ultron.learning._stubs import RoutingContext
-from ultron.learning.routing.learned_router import LearnedRouterPolicy
-from ultron.traces.analyzer import TraceAnalyzer
-from ultron.traces.store import TraceStore
+from aria.core.types import StepType, Trace, TraceStep
+from aria.learning._stubs import RoutingContext
+from aria.learning.routing.learned_router import LearnedRouterPolicy
+from aria.traces.analyzer import TraceAnalyzer
+from aria.traces.store import TraceStore
 
 
 def _make_trace(
@@ -44,8 +44,8 @@ def _make_trace(
 
 class TestLearnedRouterPolicy:
     def test_registered_as_learned(self) -> None:
-        from ultron.core.registry import RouterPolicyRegistry
-        from ultron.learning.routing.learned_router import ensure_registered
+        from aria.core.registry import RouterPolicyRegistry
+        from aria.learning.routing.learned_router import ensure_registered
 
         ensure_registered()
         assert RouterPolicyRegistry.contains("learned")

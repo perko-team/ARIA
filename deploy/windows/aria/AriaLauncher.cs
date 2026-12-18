@@ -20,7 +20,7 @@ static class AriaLauncher
                 "ARIA", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        var psi = new ProcessStartInfo(py, "-m ultron.ultron_desktop --open")
+        var psi = new ProcessStartInfo(py, "-m aria.aria_desktop --open")
         {
             WorkingDirectory = root,
             UseShellExecute = false,

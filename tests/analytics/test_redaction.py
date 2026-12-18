@@ -1,4 +1,4 @@
-"""Tests for ultron.analytics.redaction.
+"""Tests for aria.analytics.redaction.
 
 Two layers of guarantee are tested here:
   - Value-level: ``redact()`` drops string values that match any PII
@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import pytest
 
-from ultron.analytics.events import (
+from aria.analytics.events import (
     REGISTRY,
     known_event_names,
     validate_event,
 )
-from ultron.analytics.redaction import (
+from aria.analytics.redaction import (
     MAX_STR_LEN,
     hash_id,
     looks_like_pii,
