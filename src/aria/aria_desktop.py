@@ -951,6 +951,8 @@ class Widget:
             self.tick += 1
             level = self.app.level if state in ("hearing", "follow") else 0.5
             key = (state, round(self.width), heard, self.tick if moving else 0)
+            if self.tick % 30 == 0:  # stay above other always-on-top windows (taskbar, players)
+                self.win.attributes("-topmost", True)
             if key != self.last:  # at rest nothing changes, nothing is drawn
                 self.last = key
                 img = aria_island.render(state, round(self.width), heard, level, self.tick, self.k)
@@ -1166,19 +1168,27 @@ class AriaApp:
 
     def _boot(self) -> None:
         self.set_state("starting")
-        try:
-            ensure_services()
-        except Exception:
-            log.exception("Starting ARIA's services failed")
-        # Online as soon as the brain answers; the voice models keep loading in the background.
-        self.set_state("idle")
-        threading.Thread(target=self._events, daemon=True, name="aria-events").start()
+        # Start with Windows by default (once; the tray menu can turn it off).
+        if not self.s.get("autostart_set"):
+            try:
+                set_autostart(True)
+            except Exception:
+                log.warning("Could not set ARIA to start with Windows", exc_info=True)
+            self.s["autostart_set"] = True
+            save_settings(self.s)
+        # The ears (speech model) and the hotkey load while the server starts, not after it.
         threading.Thread(target=self.ears.run, daemon=True, name="aria-ears").start()
-        self.mouth.say("ARIA is ready.")
         if self.s.get("hotkey", True):
             from aria import aria_hotkey
 
             aria_hotkey.watch(self.talk_now, key=lambda: self.desktop_pref("hotkey"))
+        try:
+            ensure_services()
+        except Exception:
+            log.exception("Starting ARIA's services failed")
+        self.set_state("idle")
+        threading.Thread(target=self._events, daemon=True, name="aria-events").start()
+        self.mouth.say("ARIA is ready.")
 
     def run(self) -> None:
         import pystray
@@ -1240,7 +1250,8 @@ def main() -> None:
     except Exception:
         pass
     load_env()
-    open_hud()  # always show the window, also after a restart
+    if "--open" in sys.argv:  # the shortcut opens the dashboard; starting with Windows does not
+        open_hud()
     try:
         AriaApp().run()
     except Exception:
