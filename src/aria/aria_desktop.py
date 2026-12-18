@@ -953,7 +953,7 @@ class Widget:
         visible = (
             not self.pill_shown
             and self.app.s.get("widget", True)
-            and self.app.desktop_pref("always_show") is not False
+            and self.app.desktop_pref("island") is not False
         )
         if visible != self.shown:
             (self.win.deiconify if visible else self.win.withdraw)()

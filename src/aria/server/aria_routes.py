@@ -194,7 +194,7 @@ def desktop_prefs_path():
     return get_config_dir() / "aria-desktop.json"
 
 
-DESKTOP_DEFAULTS: dict[str, Any] = {"hotkey": "right", "always_show": True}  # always_show: the island
+DESKTOP_DEFAULTS: dict[str, Any] = {"hotkey": "right", "island": True}   # island: show the status island ("always_show" was the old orb setting)
 
 
 def read_desktop_prefs() -> dict[str, Any]:
@@ -209,7 +209,7 @@ def read_desktop_prefs() -> dict[str, Any]:
 
 class _DesktopIn(BaseModel):
     hotkey: str | None = None  # right | left (Shift) | rctrl | ralt | off
-    always_show: bool | None = None
+    island: bool | None = None
 
 
 @aria_router.get("/desktop")
@@ -226,8 +226,8 @@ def set_desktop(body: _DesktopIn, request: Request) -> dict[str, Any]:
     prefs = read_desktop_prefs()
     if body.hotkey in ("right", "left", "rctrl", "ralt", "off"):
         prefs["hotkey"] = body.hotkey
-    if body.always_show is not None:
-        prefs["always_show"] = body.always_show
+    if body.island is not None:
+        prefs["island"] = body.island
     path = desktop_prefs_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(prefs), encoding="utf-8")

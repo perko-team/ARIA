@@ -101,7 +101,7 @@ function PersonalSettings() {
   );
 }
 
-type DesktopPrefs = { hotkey: 'right' | 'left' | 'rctrl' | 'ralt' | 'off'; always_show: boolean };
+type DesktopPrefs = { hotkey: 'right' | 'left' | 'rctrl' | 'ralt' | 'off'; island: boolean };
 
 function DesktopSettings() {
   const he = useVoicePrefs((s) => s.uiLanguage) === 'he';
@@ -135,7 +135,7 @@ function DesktopSettings() {
         label={he ? 'להציג את האי בראש המסך' : 'Show the status island'}
         hint={he ? 'גלולה קטנה בראש המסך שמראה אם ARIA מקשיבה, חושבת או מדברת' : 'A small pill at the top of the screen that shows when ARIA listens, thinks or speaks'}
       >
-        <Toggle on={prefs.always_show} onChange={(v) => void save({ always_show: v })} />
+        <Toggle on={prefs.island} onChange={(v) => void save({ island: v })} />
       </Row>
     </Card>
   );
