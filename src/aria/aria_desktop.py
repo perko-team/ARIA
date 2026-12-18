@@ -576,7 +576,9 @@ class Ears:
         # Speech-to-text only: ARIA has no always-on wake word, so nothing the room says is
         # transcribed. She listens when you tap the Shift hotkey, and for a few seconds of
         # follow-up after she answers.
-        return WhisperModel(_STT_MODEL, device="cpu", compute_type="int8")
+        return WhisperModel(
+            _STT_MODEL, device="cpu", compute_type="int8", cpu_threads=max(4, (os.cpu_count() or 4) - 2)
+        )
 
     def run(self) -> None:
         import sounddevice as sd
@@ -664,11 +666,17 @@ class Ears:
             self.app.level = min(1.0, rms / 4000)
             if rms > max(noise * 2.5, 400):
                 last_voice, voiced = time.time(), True
+            if pushed and self.talk.is_set():  # a second tap: done talking, answer now
+                self.talk.clear()
+                if not voiced:
+                    self.app.set_state("idle")
+                    return
+                break
             # After a key press, give the user a moment to start: a key click or a breath
             # right at the start must not end the recording before they speak.
             if (
                 voiced
-                and time.time() - last_voice > s["pause_s"]
+                and time.time() - last_voice > (min(s["pause_s"], 0.8) if pushed else s["pause_s"])
                 and (not pushed or time.time() - start > 2.5)
             ):
                 break
@@ -715,7 +723,8 @@ def transcribe(stt, audio, language: str | None) -> str:
         segs, info = stt.transcribe(
             audio,
             language=lang,
-            beam_size=5,
+            beam_size=2,  # 5 was about twice as slow on a laptop CPU for the same words
+            without_timestamps=True,
             vad_filter=True,
             initial_prompt=_STT_HINTS,
             hotwords=os.environ.get("ARIA_STT_HOTWORDS", "").strip() or None,
