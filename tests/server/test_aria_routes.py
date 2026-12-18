@@ -172,8 +172,10 @@ def test_desktop_prefs(client, tmp_path, monkeypatch):
 
 def test_keys_file(client, tmp_path, monkeypatch):
     monkeypatch.setattr(aria_routes, "keys_file", lambda: tmp_path / "cloud-keys.env")
-    for k in aria_routes.KEY_NAMES:
-        monkeypatch.delenv(k, raising=False)
+    import os
+
+    env = {k: v for k, v in os.environ.items() if k not in aria_routes.KEY_NAMES}
+    monkeypatch.setattr(os, "environ", env)  # the endpoint sets keys live; keep them out of other tests
     (tmp_path / "cloud-keys.env").write_text("# mine\nNVIDIA_API_KEY=\nOTHER=1\n", encoding="utf-8")
     r = client.post("/v1/aria/keys", json={"values": {"ARIA_PROVIDER": "nvidia", "NVIDIA_API_KEY": "nvapi-x"}})
     assert r.status_code == 200
