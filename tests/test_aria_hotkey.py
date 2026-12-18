@@ -35,3 +35,13 @@ def test_double_tap_counts_once_within_cooldown():
 
 def test_idle_polls_do_nothing():
     assert run([(t / 10, False, False) for t in range(20)]) == []
+
+
+def test_desktop_recognises_the_aria_page(monkeypatch):
+    from ultron import ultron_desktop
+
+    class R:
+        text = "<html><head><title>ARIA</title></head></html>"
+
+    monkeypatch.setattr(ultron_desktop.httpx, "get", lambda *a, **k: R())
+    assert ultron_desktop._is_hud(5173)
