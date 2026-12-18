@@ -410,7 +410,9 @@ class Mouth:
             audio = None
             if not self.s["private_voice"]:
                 try:
+                    t0 = time.time()
                     audio = self._edge(text)
+                    log.info("Timing: voice ready in %.1fs", time.time() - t0)
                 except Exception as exc:
                     log.warning(
                         "Online voice failed (%s: %s); using the offline voice",
@@ -487,6 +489,7 @@ class Brain:
         ]
         gen = self.mouth.gen
         full = pending = ""
+        t0, first = time.time(), True
         try:
             with httpx.stream(
                 "POST",
@@ -498,6 +501,9 @@ class Brain:
                 for delta in r.iter_text():
                     if gen != self.mouth.gen:  # interrupted
                         break
+                    if first and delta.strip():
+                        log.info("Timing: brain first words after %.1fs", time.time() - t0)
+                        first = False
                     full += delta
                     pending += delta
                     while m := re.match(r"^([\s\S]*?[.!?…।])(\s+)", pending):
@@ -675,12 +681,13 @@ class Ears:
         # ("bug boundary"). For more accuracy set ARIA_DESKTOP_STT=small (about 4x slower on CPU).
         lang = s.get("language", "auto")
         english_only = _STT_MODEL.endswith(".en")
+        t0 = time.time()
         text = transcribe(
             stt,
             audio,
             "en" if english_only or lang == "en" else (None if lang == "auto" else lang),
         )
-        log.info("Heard: %s", text[:200])
+        log.info("Heard: %s (speech to text %.1fs)", text[:200], time.time() - t0)
         self.app.heard = text
         if not text or _HALLUCINATION.match(text):
             return
