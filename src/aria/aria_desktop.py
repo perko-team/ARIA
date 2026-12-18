@@ -197,43 +197,19 @@ def ensure_services() -> None:
         )
     port = _api_port()
     API = f"http://127.0.0.1:{port}"
-    HUD_PORT = _pick_port(5173, _is_hud, "ARIA_HUD_PORT")
-    HUD = f"http://localhost:{HUD_PORT}/aria"
-    if (port, HUD_PORT) != (8000, 5173):
-        log.info(
-            "Default ports are used by another app; Aria uses API %d, HUD %d",
-            port,
-            HUD_PORT,
-        )
-    # The server runs straight from Aria's own Python: `aria gui` would start it
-    # through `uv`, which isn't installed everywhere ("uv is required"), so the HUD
-    # alone goes through `aria gui --no-server`.
+    # The dashboard is the built page the server itself serves: no separate web server
+    # (the old Vite one used a few hundred MB of RAM the whole time).
+    HUD_PORT = port
+    HUD = API
+    if port != 8000:
+        log.info("Port 8000 is used by another app; ARIA uses %d", port)
+    # The server runs straight from ARIA's own Python (no `uv` needed).
     if not _port_open(port):
         log.info("Starting Aria server")
         _CHILDREN.append(
             subprocess.Popen(
                 [str(ROOT / ".venv" / "Scripts" / "python.exe"), "-m", "aria.cli"]
                 + ["serve", "--port", str(port)],
-                cwd=ROOT,
-                stdout=out,
-                stderr=out,
-                creationflags=NOWIN,
-            )
-        )
-    if not _is_hud(HUD_PORT):
-        log.info("Starting Aria HUD")
-        _CHILDREN.append(
-            subprocess.Popen(
-                [
-                    str(ROOT / ".venv" / "Scripts" / "aria.exe"),
-                    "gui",
-                    "--no-browser",
-                    "--no-server",
-                    "--api-port",
-                    str(port),
-                    "--frontend-port",
-                    str(HUD_PORT),
-                ],
                 cwd=ROOT,
                 stdout=out,
                 stderr=out,
@@ -793,8 +769,7 @@ def open_hud() -> None:
         # the default port, so check the page itself, not just that the port is open.
         url = HUD
         for _ in range(120):
-            env = os.environ.get("ARIA_HUD_PORT", "")
-            ports = [int(env)] if env.isdigit() else range(5173, 5183)
+            ports = [HUD_PORT, *range(8000, 8010)]
             port = next((p for p in ports if _is_hud(p)), None)
             if port:
                 url = (
@@ -874,7 +849,7 @@ class Widget:
         self.label.pack()
         sw = self.root.winfo_screenwidth()
         self.win.geometry(f"{self.W}x{self.H}+{(sw - self.W) // 2}+{round(8 * self.k)}")
-        self.tick, self.width, self.last, self.shown = 0, 0.0, None, True
+        self.tick, self.width, self.last, self.shown, self.moving = 0, 0.0, None, True, True
         self._pill_init(tk, sw)
         self.menu = tk.Menu(self.win, tearoff=0)
         self.menu.add_command(label="Open ARIA", command=open_hud)
@@ -956,6 +931,7 @@ class Widget:
         if visible != self.shown:
             (self.win.deiconify if visible else self.win.withdraw)()
             self.shown = visible
+        self.moving = False
         if visible:
             state = self.app.state or "starting"
             heard = self.app.heard if state in aria_island.WORDS else ""
@@ -964,10 +940,11 @@ class Widget:
             if abs(goal - self.width) < 0.5:
                 self.width = goal
             moving = state in ("thinking", "hearing", "follow", "speaking") or self.width != goal
+            self.moving = moving
             self.tick += 1
             level = self.app.level if state in ("hearing", "follow") else 0.5
             key = (state, round(self.width), heard, self.tick if moving else 0)
-            if self.tick % 30 == 0:  # stay above other always-on-top windows (taskbar, players)
+            if self.tick % 10 == 0:  # stay above other always-on-top windows (taskbar, players)
                 self.win.attributes("-topmost", True)
             if key != self.last:  # at rest nothing changes, nothing is drawn
                 self.last = key
@@ -975,7 +952,8 @@ class Widget:
                 self.img = ImageTk.PhotoImage(img)  # kept: Tk drops unreferenced images
                 self.label.configure(image=self.img)
                 self.win.attributes("-topmost", True)
-        self.root.after(33, self._frame)  # ~30 fps
+        # ~30 fps while it moves; at rest a few checks a second are enough (less CPU).
+        self.root.after(33 if self.moving else 200, self._frame)
 
     def run(self):
         self.root.mainloop()

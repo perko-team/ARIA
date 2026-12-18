@@ -101,7 +101,7 @@ function PersonalSettings() {
   );
 }
 
-type DesktopPrefs = { hotkey: 'right' | 'left' | 'off'; always_show: boolean };
+type DesktopPrefs = { hotkey: 'right' | 'left' | 'rctrl' | 'ralt' | 'off'; always_show: boolean };
 
 function DesktopSettings() {
   const he = useVoicePrefs((s) => s.uiLanguage) === 'he';
@@ -127,7 +127,7 @@ function DesktopSettings() {
       >
         <Segmented
           value={prefs.hotkey}
-          options={[['right', he ? 'Shift ימני' : 'Right Shift'], ['left', he ? 'Shift שמאלי' : 'Left Shift'], ['off', he ? 'כבוי' : 'Off']]}
+          options={[['right', he ? 'Shift ימני' : 'Right Shift'], ['left', he ? 'Shift שמאלי' : 'Left Shift'], ['rctrl', he ? 'Ctrl ימני' : 'Right Ctrl'], ['ralt', he ? 'Alt ימני' : 'Right Alt'], ['off', he ? 'כבוי' : 'Off']]}
           onChange={(v) => void save({ hotkey: v as DesktopPrefs['hotkey'] })}
         />
       </Row>

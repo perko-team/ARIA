@@ -20,7 +20,10 @@ log = logging.getLogger("aria.desktop")
 
 VK_RSHIFT = 0xA1
 VK_LSHIFT = 0xA0
-KEYS = {"right": VK_RSHIFT, "left": VK_LSHIFT}
+KEYS = {"right": VK_RSHIFT, "left": VK_LSHIFT, "rctrl": 0xA3, "ralt": 0xA5}
+NAMES = {"right": "right Shift", "left": "left Shift", "rctrl": "right Ctrl", "ralt": "right Alt"}
+# Codes that are down whenever the chosen key is (its generic code; AltGr also holds left Ctrl).
+_SHADOWS = {0xA1: {0x10}, 0xA0: {0x10}, 0xA3: {0x11}, 0xA5: {0x12, 0x11, 0xA2}}
 # Keys that turn the tap into a shortcut or typing: every key except the two Shifts
 # and the generic Shift code (0x10), which is down whenever right Shift is.
 # Only real keys count: mouse buttons, letters, digits, F-keys, Ctrl/Alt/Win, punctuation.
@@ -70,7 +73,7 @@ class TapDetector:
 def watch(
     on_tap: Callable[[], None],
     key: Callable[[], str] = lambda: "right",
-    poll: float = 0.015,
+    poll: float = 0.02,
 ) -> threading.Thread | None:
     """Start the background watcher (Windows). Returns None elsewhere.
     `key()` names the Shift to watch ("right", "left" or "off"); it is read every poll,
@@ -84,7 +87,7 @@ def watch(
     det = TapDetector()
 
     def loop() -> None:
-        log.info("Hotkey ready: tap %s Shift to talk to ARIA", key())
+        log.info("Hotkey ready: tap %s to talk to ARIA", NAMES.get(key(), key()))
         was_down = False
         while True:
             try:
@@ -93,13 +96,14 @@ def watch(
                     time.sleep(0.25)
                     continue
                 rshift = bool(state(vk) & 0x8000)
-                held = [k for k in _OTHER_KEYS if state(k) & 0x8000] if rshift else []
+                skip = _SHADOWS.get(vk, set()) | {vk}
+                held = [k for k in _OTHER_KEYS if k not in skip and state(k) & 0x8000] if rshift else []
                 other = bool(held)
                 if rshift and not was_down:
-                    log.info("Shift down%s", f" with key(s) {[hex(k) for k in held]}" if held else "")
+                    log.info("Key down%s", f" with key(s) {[hex(k) for k in held]}" if held else "")
                 was_down = rshift
                 if det.feed(time.monotonic(), rshift, other):
-                    log.info("Shift tap: talk to ARIA")
+                    log.info("Hotkey tap: talk to ARIA")
                     on_tap()
             except Exception:
                 log.warning("Hotkey watcher error", exc_info=True)

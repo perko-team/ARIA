@@ -208,7 +208,7 @@ def read_desktop_prefs() -> dict[str, Any]:
 
 
 class _DesktopIn(BaseModel):
-    hotkey: str | None = None  # right | left | off
+    hotkey: str | None = None  # right | left (Shift) | rctrl | ralt | off
     always_show: bool | None = None
 
 
@@ -224,7 +224,7 @@ def set_desktop(body: _DesktopIn, request: Request) -> dict[str, Any]:
 
     _check(request, json_body=True)
     prefs = read_desktop_prefs()
-    if body.hotkey in ("right", "left", "off"):
+    if body.hotkey in ("right", "left", "rctrl", "ralt", "off"):
         prefs["hotkey"] = body.hotkey
     if body.always_show is not None:
         prefs["always_show"] = body.always_show
