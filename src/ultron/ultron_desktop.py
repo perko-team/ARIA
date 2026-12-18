@@ -184,8 +184,15 @@ def ensure_services() -> None:
     """Start OmniRoute and the Ultron server (hidden) unless already running."""
     global API, HUD, HUD_PORT
     out = open(HOME_DIR / "desktop-services.log", "ab")  # noqa: SIM115 -- lives as long as the children
-    if _uses_local_omniroute() and not _port_open(20128):
-        omni = Path(os.environ.get("APPDATA", "")) / "npm" / "omniroute.cmd"
+    omni = Path(os.environ.get("APPDATA", "")) / "npm" / "omniroute.cmd"
+    use_omni = _uses_local_omniroute() and omni.is_file()
+    if _uses_local_omniroute() and not omni.is_file():
+        log.warning(
+            "OmniRoute is not installed and ULTRON_PROVIDER is not set in %s; "
+            "set ULTRON_PROVIDER=nvidia (with NVIDIA_API_KEY) to talk to NVIDIA directly",
+            KEYS,
+        )
+    if use_omni and not _port_open(20128):
         log.info("Starting OmniRoute")
         _CHILDREN.append(
             subprocess.Popen(
@@ -242,7 +249,7 @@ def ensure_services() -> None:
             )
         )
     for _ in range(180):
-        if _port_open(20128) and _port_open(port):
+        if (_port_open(20128) or not use_omni) and _port_open(port):
             return
         time.sleep(1)
     log.warning("Services did not come up in time")
@@ -1289,7 +1296,10 @@ class UltronApp:
 
     def _boot(self) -> None:
         self.set_state("starting")
-        ensure_services()
+        try:
+            ensure_services()
+        except Exception:
+            log.exception("Starting ARIA's services failed")
         # Online as soon as the brain answers; the voice models keep loading in the background.
         self.set_state("idle")
         threading.Thread(target=self._events, daemon=True, name="ultron-events").start()
