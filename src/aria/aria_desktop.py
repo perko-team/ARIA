@@ -657,7 +657,13 @@ class Ears:
                 noise * 2.5, 400
             ):
                 last_voice, voiced = time.time(), True
-            if voiced and time.time() - last_voice > s["pause_s"]:
+            # After a key press, give the user a moment to start: a key click or a breath
+            # right at the start must not end the recording before they speak.
+            if (
+                voiced
+                and time.time() - last_voice > s["pause_s"]
+                and (not pushed or time.time() - start > 2.5)
+            ):
                 break
             if not voiced and time.time() - start > (8 if pushed else 5):
                 self.app.set_state("idle")
@@ -668,15 +674,11 @@ class Ears:
         # ("bug boundary"). For more accuracy set ARIA_DESKTOP_STT=small (about 4x slower on CPU).
         lang = s.get("language", "auto")
         english_only = _STT_MODEL.endswith(".en")
-        segs, _ = stt.transcribe(
+        text = transcribe(
+            stt,
             audio,
-            language="en" if english_only or lang == "en" else (None if lang == "auto" else lang),
-            beam_size=5,
-            vad_filter=True,
-            initial_prompt=_STT_HINTS,
-            hotwords=os.environ.get("ARIA_STT_HOTWORDS", "").strip() or None,
+            "en" if english_only or lang == "en" else (None if lang == "auto" else lang),
         )
-        text = " ".join(seg.text for seg in segs).strip()
         log.info("Heard: %s", text[:200])
         if not text or _HALLUCINATION.match(text):
             return
@@ -694,6 +696,30 @@ class Ears:
             return
         self.app.conversing = True
         threading.Thread(target=self.app.brain.ask, args=(text,), daemon=True).start()
+
+
+def transcribe(stt, audio, language: str | None) -> str:
+    """Speech to text. With no language set, ARIA only hears Hebrew or English: Whisper
+    otherwise guesses odd languages for short or quiet clips (Nynorsk, Welsh) and returns noise."""
+
+    def run(lang):
+        segs, info = stt.transcribe(
+            audio,
+            language=lang,
+            beam_size=5,
+            vad_filter=True,
+            initial_prompt=_STT_HINTS,
+            hotwords=os.environ.get("ARIA_STT_HOTWORDS", "").strip() or None,
+        )
+        return " ".join(seg.text for seg in segs).strip(), info
+
+    text, info = run(language)
+    if language is None and getattr(info, "language", "en") not in ("he", "en"):
+        probs = dict(getattr(info, "all_language_probs", None) or [])
+        pick = "he" if probs.get("he", 0) > probs.get("en", 0) else "en"
+        log.info("Heard language %r; reading it as %s", info.language, pick)
+        text, _ = run(pick)
+    return text
 
 
 # -- HUD window + floating widget ------------------------------------------------------------------

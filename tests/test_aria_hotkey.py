@@ -45,3 +45,24 @@ def test_desktop_recognises_the_aria_page(monkeypatch):
 
     monkeypatch.setattr(aria_desktop.httpx, "get", lambda *a, **k: R())
     assert aria_desktop._is_hud(5173)
+
+
+def test_transcribe_keeps_to_hebrew_or_english():
+    from types import SimpleNamespace
+
+    from aria import aria_desktop
+
+    calls = []
+
+    class STT:
+        def transcribe(self, audio, language=None, **kw):
+            calls.append(language)
+            if language is None:
+                info = SimpleNamespace(language="nn", all_language_probs=[("nn", 0.4), ("he", 0.3), ("en", 0.1)])
+                return [SimpleNamespace(text="noise")], info
+            return [SimpleNamespace(text=f"in {language}")], SimpleNamespace(language=language)
+
+    assert aria_desktop.transcribe(STT(), None, None) == "in he"
+    assert calls == [None, "he"]
+    calls.clear()
+    assert aria_desktop.transcribe(STT(), None, "en") == "in en" and calls == ["en"]
