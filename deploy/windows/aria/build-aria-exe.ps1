@@ -1,4 +1,4 @@
-# Compiles ARIA.exe (a small launcher) into the repository root with the C# compiler
+# Compiles ARIA.exe (a small launcher) and AriaIsland.exe (the status island) into the repository root with the C# compiler
 # that comes with Windows (.NET Framework 4.x). No Visual Studio needed.
 $ErrorActionPreference = "Stop"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..\..")
@@ -11,3 +11,10 @@ $out = Join-Path $Root "ARIA.exe"
     /reference:System.Windows.Forms.dll (Join-Path $PSScriptRoot "AriaLauncher.cs")
 if ($LASTEXITCODE -ne 0) { throw "Building ARIA.exe failed." }
 Write-Host "Built $out"
+
+# ARIA's status island: the pill at the top of the screen (no window, no taskbar button).
+$island = Join-Path $Root "AriaIsland.exe"
+& $csc.FullName /nologo /target:winexe /optimize+ "/out:$island" "/win32icon:$icon" `
+    /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot "AriaIsland.cs")
+if ($LASTEXITCODE -ne 0) { throw "Building AriaIsland.exe failed." }
+Write-Host "Built $island"

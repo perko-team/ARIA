@@ -132,3 +132,4 @@ minion_logs/
 *.oj-debug.json
 oj-debug.*.json
 /ARIA.exe
+/AriaIsland.exe

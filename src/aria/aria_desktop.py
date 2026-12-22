@@ -852,155 +852,94 @@ def float_hud(on: bool) -> None:
         _HUD_RECT.clear()
 
 
-class Widget:
-    """ARIA's island: a black pill at the top centre of the screen, always there. It widens
-    while she listens, thinks or speaks (aria_island draws it). Click = talk, right-click = menu."""
+ISLAND_FILE = HOME_DIR / "aria-island.txt"  # what ARIA is doing, read by AriaIsland.exe
+ISLAND_CMD = HOME_DIR / "aria-island-cmd.txt"  # a click on the island: talk, stop, open, hide
 
-    KEY = "#010203"  # this colour is see-through on Windows
+
+def island_text(state: str, heard: str, level: float, show: bool, quit_: bool = False) -> str:
+    """The island's status file: one key=value per line (AriaIsland.cs reads it)."""
+    heard = " ".join(heard.split())[:300] if state in ("thinking", "speaking") else ""
+    return (
+        f"state={state or 'starting'}\nheard={heard}\nlevel={level:.2f}\n"
+        f"show={int(show)}\nquit={int(quit_)}\n"
+    )
+
+
+class Island:
+    """Runs ARIA's status island: a small Windows program (AriaIsland.exe, built from
+    deploy/windows/aria/AriaIsland.cs) that draws a pill at the top centre of the screen,
+    with no window or taskbar button. This side tells it what ARIA is doing and takes
+    its clicks."""
+
+    EXE = ROOT / "AriaIsland.exe"
 
     def __init__(self, app: AriaApp):
-        import tkinter as tk
-
-        from aria import aria_island
-
         self.app = app
-        self.k = ctypes.windll.user32.GetDpiForSystem() / 96  # same look at any display scale
-        self.W, self.H = round(aria_island.W_MAX * self.k), round(aria_island.H * self.k)
-        self.root = tk.Tk()
-        self.root.withdraw()
-        self.win = tk.Toplevel(self.root)
-        self.win.overrideredirect(True)
-        self.win.attributes("-topmost", True, "-transparentcolor", self.KEY)
-        self.win.configure(bg=self.KEY)
-        self.label = tk.Label(self.win, bg=self.KEY, bd=0, highlightthickness=0)
-        self.label.pack()
-        sw = self.root.winfo_screenwidth()
-        self.win.geometry(f"{self.W}x{self.H}+{(sw - self.W) // 2}+{round(8 * self.k)}")
-        self.tick, self.width, self.last, self.moving = 0, 0.0, None, True
-        self.shown: bool | None = None  # logged on the first frame
-        self._pill_init(tk, sw)
-        self.menu = tk.Menu(self.win, tearoff=0)
-        self.menu.add_command(label="Open ARIA", command=open_hud)
-        self.menu.add_command(label="Talk to ARIA", command=app.talk_now)
-        self.menu.add_command(label="Hide the island", command=app.toggle_widget)
-        self.label.bind("<Button-1>", self._click)
-        self.label.bind("<Button-3>", lambda e: self.menu.tk_popup(e.x_root, e.y_root))
-        self.root.report_callback_exception = lambda *exc: log.error("Island error", exc_info=exc)
-        log.info("Island ready (%dx%d at the top centre)", self.W, self.H)
-        self._frame()
+        self.proc: subprocess.Popen | None = None
+        self.last = ""
+        self.wrote = 0.0
+        self.warned = False
+        self.tried = 0.0
 
-    def _click(self, e) -> None:  # noqa: ANN001
-        # only the pill itself; the see-through sides do nothing
-        if abs(e.x - self.W / 2) <= self.width / 2:
-            if self.app.state in ("speaking", "thinking"):
-                self.app.mouth.stop()
-            else:
-                self.app.talk_now()
-
-    def _pill_init(self, tk, sw: int) -> None:  # noqa: ANN001
-        """Pilot mode's pill (drawn by pilot_pill): top centre, see-through to clicks."""
-        from aria import pilot_pill
-
-        self.pill_k = self.k
-        w, h = round(pilot_pill.W * self.pill_k), round(pilot_pill.H * self.pill_k)
-        self.pill = tk.Toplevel(self.root)
-        self.pill.overrideredirect(True)
-        self.pill.attributes("-topmost", True, "-transparentcolor", self.KEY)
-        self.pill.configure(bg=self.KEY)
-        self.pill_label = tk.Label(self.pill, bg=self.KEY, bd=0, highlightthickness=0)
-        self.pill_label.pack()
-        self.pill.geometry(f"{w}x{h}+{(sw - w) // 2}+{round(10 * self.pill_k)}")
-        self.pill.withdraw()
-        self.pill_shown = False
-        self.pill_last: tuple = ()
-        self.pill.update_idletasks()
-        user32 = ctypes.windll.user32
-        hwnd = user32.GetParent(self.pill.winfo_id())
-        ex = user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE: layered, click-through
-        user32.SetWindowLongW(hwnd, -20, ex | 0x80000 | 0x20)
-
-    def _pill_frame(self) -> None:
-        from PIL import ImageTk
-
-        from aria import pilot_pill
-
-        status, info = self.app.pilot, self.app.pilot_info
-        if bool(status) != self.pill_shown:
-            (self.pill.deiconify if status else self.pill.withdraw)()
-            self.pill_shown = bool(status)
-        if not status:
+    def _start(self) -> None:
+        if self.proc and self.proc.poll() is None:
             return
-        working = pilot_pill.mood(status) == "busy" and status != "ready"
-        secs = (
-            time.time() - info["since"] if working and info["since"] else info["took"]
-        )
-        frame = (status, info["step"], round(secs, 1), self.tick if working else 0)
-        if frame == self.pill_last:  # idle: nothing moves, nothing to draw
+        # One copy only (it holds a mutex): an island left from an earlier run exits at
+        # once, so don't try again more than every 10 s.
+        if time.time() - self.tried < 10:
             return
-        self.pill_last = frame
-        self.pill.attributes("-topmost", True)
-        img = pilot_pill.render(status, info["step"], secs, self.tick, self.pill_k)
-        self.pill_img = ImageTk.PhotoImage(img)  # kept: Tk drops unreferenced images
-        self.pill_label.configure(image=self.pill_img)
+        self.tried = time.time()
+        if not self.EXE.is_file():
+            if not self.warned:
+                log.warning("No %s: run deploy\\windows\\aria\\build-aria-exe.ps1", self.EXE.name)
+                self.warned = True
+            return
+        self.proc = subprocess.Popen([str(self.EXE)], cwd=ROOT, creationflags=NOWIN)  # nosemgrep
+        log.info("Island started")
 
-    def _frame(self):
+    def _write(self, quit_: bool = False) -> None:
+        a = self.app
+        show = a.s.get("island_on", True) and a.desktop_pref("island") is not False
+        level = a.level if a.state in ("hearing", "follow") else 0.0
+        text = island_text(a.state, a.heard, level, show, quit_)
+        now = time.time()
+        if text == self.last and now - self.wrote < 1:  # a heartbeat each second
+            return
+        self.last, self.wrote = text, now
+        tmp = ISLAND_FILE.with_suffix(".tmp")
         try:
-            self._draw()
-        except Exception:  # Tk would swallow it and the island would freeze silently
-            log.exception("Island frame failed")
-            self.root.after(1000, self._frame)
+            tmp.write_text(text, encoding="utf-8")
+            os.replace(tmp, ISLAND_FILE)
+        except OSError:  # the island was reading it; next round
+            pass
 
-    def _draw(self):
-        from PIL import ImageTk
-
-        from aria import aria_island
-
-        if self.app.done:
-            self.root.destroy()
+    def _commands(self) -> None:
+        try:
+            cmd = ISLAND_CMD.read_text(encoding="utf-8").strip()
+            ISLAND_CMD.unlink()
+        except OSError:
             return
-        self._pill_frame()
-        # Pilot mode's own pill takes the same spot while it runs.
-        visible = (
-            not self.pill_shown
-            and self.app.s.get("island_on", True)
-            and self.app.desktop_pref("island") is not False
-        )
-        if visible != self.shown:
-            (self.win.deiconify if visible else self.win.withdraw)()
-            self.shown = visible
-            log.info(
-                "Island %s (tray: %s, settings: %s, pilot: %s)",
-                "shown" if visible else "hidden",
-                self.app.s.get("island_on", True),
-                self.app.desktop_pref("island"),
-                self.pill_shown,
-            )
-        self.moving = False
-        if visible:
-            state = self.app.state or "starting"
-            heard = self.app.heard if state in aria_island.WORDS else ""
-            goal = aria_island.target_width(state, heard, self.k)
-            self.width += (goal - self.width) * 0.28  # eases toward its size, like a spring
-            if abs(goal - self.width) < 0.5:
-                self.width = goal
-            moving = state in ("thinking", "hearing", "follow", "speaking") or self.width != goal
-            self.moving = moving
-            self.tick += 1
-            level = self.app.level if state in ("hearing", "follow") else 0.5
-            key = (state, round(self.width), heard, self.tick if moving else 0)
-            if self.tick % 10 == 0:  # stay above other always-on-top windows (taskbar, players)
-                self.win.attributes("-topmost", True)
-            if key != self.last:  # at rest nothing changes, nothing is drawn
-                self.last = key
-                img = aria_island.render(state, round(self.width), heard, level, self.tick, self.k)
-                self.img = ImageTk.PhotoImage(img)  # kept: Tk drops unreferenced images
-                self.label.configure(image=self.img)
-                self.win.attributes("-topmost", True)
-        # ~30 fps while it moves; at rest a few checks a second are enough (less CPU).
-        self.root.after(33 if self.moving else 200, self._frame)
+        log.info("Island click: %s", cmd)
+        if cmd == "talk":
+            self.app.talk_now()
+        elif cmd == "stop":
+            self.app.mouth.stop()
+        elif cmd == "open":
+            open_hud()
+        elif cmd == "hide":
+            self.app.toggle_widget()
 
-    def run(self):
-        self.root.mainloop()
+    def run(self) -> None:
+        while not self.app.done:
+            try:
+                self._start()
+                self._write()
+                self._commands()
+            except Exception:
+                log.exception("Island loop failed")
+            busy = self.app.state in ("hearing", "follow")
+            time.sleep(0.06 if busy else 0.2)  # the level meter needs ~15 updates a second
+        self._write(quit_=True)
 
 
 # -- tray app -----------------------------------------------------------------------------------
@@ -1257,8 +1196,8 @@ class AriaApp:
             self.menu(),
         )
         threading.Thread(target=self._boot, daemon=True, name="aria-boot").start()
-        self.icon.run_detached()  # tray runs in the background; the widget needs the main thread
-        Widget(self).run()
+        self.icon.run_detached()  # tray runs in the background; the island loop uses the main thread
+        Island(self).run()
 
 
 def watchdog() -> None:

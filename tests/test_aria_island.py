@@ -1,22 +1,18 @@
-"""The desktop status island draws every state and grows when ARIA is busy."""
+"""The status file the island program (AriaIsland.exe) reads."""
 
-import pytest
-
-aria_island = pytest.importorskip("aria.aria_island")  # needs Pillow (the aria-desktop extra)
+from aria.aria_desktop import island_text
 
 
-def test_island_grows_and_draws_every_state():
-    idle = aria_island.target_width("idle", "", 1.0)
-    busy = aria_island.target_width("thinking", "Remind me to call Dana at six", 1.0)
-    assert idle < busy <= aria_island.W_MAX
-    for state in aria_island.LABEL:
-        img = aria_island.render(state, aria_island.target_width(state, "hello", 1.0), "hello", 0.4, 7, 1.0)
-        assert img.size == (aria_island.W_MAX, aria_island.H)
-        assert img.getpixel((aria_island.W_MAX // 2, aria_island.H // 2)) != aria_island.KEY
+def _parse(text: str) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in text.splitlines())
 
 
-def test_long_text_is_cut_and_hebrew_is_reversed_for_drawing():
-    f = aria_island.font(13)
-    assert aria_island.fit("x" * 400, f, 100).endswith("…")
-    assert aria_island.visual("שלום") == ("שלום" if aria_island._bidi() else "םולש")
-    assert aria_island.visual("hello") == "hello"
+def test_island_file_carries_state_words_and_visibility():
+    f = _parse(island_text("thinking", "Remind me\nto call   Dana", 0.0, True))
+    assert f == {"state": "thinking", "heard": "Remind me to call Dana", "level": "0.00", "show": "1", "quit": "0"}
+
+
+def test_words_only_while_she_works_and_a_quit_signal():
+    f = _parse(island_text("idle", "old question", 0.42, False, quit_=True))
+    assert f["heard"] == "" and f["level"] == "0.42" and f["show"] == "0" and f["quit"] == "1"
+    assert _parse(island_text("", "", 0, True))["state"] == "starting"
